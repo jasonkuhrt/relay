@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.repro.json",
+  "files": ["priority.ts"]
+}

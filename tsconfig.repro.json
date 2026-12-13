@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2020",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "types": [],
+    "paths": {
+      "react-relay": ["./packages/react-relay/index.d.ts"],
+      "relay-runtime": ["./packages/relay-runtime/index.d.ts"]
+    }
+  }
+}
