@@ -1,3 +1,68 @@
-# Relay Compiler
+# Relay compiler extensions
 
-See https://relay.dev/docs/next/guides/compiler/
+Give each generated network request to a JavaScript module before its first use. A client can bind codecs, record operation metadata or check that a persisted operation has a matching plan. The compiler knows where requests are created. The application decides what to do with them.
+
+## Configure a project
+
+Add these keys beside `language` in a Relay project. Both additions are optional.
+
+```json
+{
+  "requestExtensions": ["#operations", "@example/telemetry"],
+  "customScalarTypes": {
+    "Instant": {"name": "Time", "path": "example/time"}
+  },
+  "customScalarInputTypes": {
+    "Instant": {"name": "TimeInput", "path": "example/time"}
+  }
+}
+```
+
+Each extension exports `initializeRequest`. For example, this module binds a generated, application-owned plan without modifying the request. A network adapter importing this module can look up a plan by the exact parameters object.
+
+```ts
+import type {RequestParameters} from 'relay-runtime';
+import {plans, type Plan} from './plans';
+
+const requests = new WeakMap<RequestParameters, Plan>();
+
+export function initializeRequest(params: RequestParameters): void {
+  if (params.id == null) return;
+  const plan = plans.get(params.id);
+  if (plan === undefined) {
+    throw new Error('Missing operation plan for ' + params.name);
+  }
+  requests.set(params, plan);
+}
+
+export function planFor(params: RequestParameters) {
+  return requests.get(params);
+}
+```
+
+Generate plans from the final persisted operations and the schema. Include empty plans when absence is an error. The application owns the plan format and runtime interpretation.
+
+## Contract
+
+- Initializers run synchronously in configuration order at module evaluation, before registry publication or export. A thrown error stops initialization. Loading preload parameters and then the full operation invokes the modules for two distinct objects with the same operation ID. Use object identity for per-request state. Avoid subscriptions or registrations that accumulate by operation ID.
+- Module specifiers resolve from the generated file. Package names and package imports such as `#operations` work with colocated artifacts. A relative path is relative to each generated file. A module must be available to every consuming environment, including tests. Keep dependencies acyclic and lightweight, especially on the preload path.
+- The generated module uses ESM namespace imports or CommonJS `require`. Each module must expose a named function. The compiler never loads or runs application code during compilation. Empty names and duplicate specifiers fail configuration parsing.
+- The hook applies to network queries, mutations and subscriptions including generated operations. Fragments, split operations, client-only requests and updatable queries have no network request to initialize. Hooks participate in the artifact signature. They do not change server documents or persistence IDs.
+- `customScalarInputTypes` uses the same type syntax as `customScalarTypes`. It takes precedence for input positions, including lists, nested input objects and recursive references. All other scalar mappings keep their existing behavior. Reader data and the optimistic `$rawResponse` keep the output type. Use distinct exported names for different imported types in one artifact.
+- Type mappings describe the caller's values. They do not install runtime conversions or evaluate GraphQL literals. Write literals and defaults in GraphQL wire form. Keep encoders, decoders and domain validation in the client. The upstream 21.0.1 restrictions on non-null operation variable defaults and literal nulls still apply.
+
+## Verify and maintain
+
+The branch `compiler-extensions/21.0.1` is based on the official `v21.0.1` tag. For a new Relay line, start from its tagged compiler and replay the extension commits after checking upstream's request generation, typegen and preload registration. Keep fixes submitted upstream independent. Remove fork changes when the upstream release supplies equivalent behavior, as verified by the fixtures and runtime test.
+
+Use the upstream Rust toolchain pinned in `compiler/rust-toolchain.toml` and Yarn Classic. From the repository root:
+
+```sh
+yarn install --frozen-lockfile
+(cd compiler && cargo build --locked -p relay && cargo test --locked)
+node scripts/test-request-extensions.mjs compiler/target/debug/relay
+```
+
+The integration fixtures exercise TypeScript, Flow and CommonJS. The runtime test compiles a persisted preload, checks empty configuration for byte parity, and observes initialization using the built Relay registry. Run with a different binary by replacing the last argument.
+
+On pushes to `compiler-extensions/*`, CI assembles the upstream platform binaries, exercises the unpacked tarball and uploads the private npm package and its SHA-256 checksum in the `relay-compiler-<commit>` artifact. No npm publication runs on this branch. Pin the exact tested archive and integrity in a consuming application. Use its compiler for generation, validation and editor tooling. Check the disabled configuration against the corresponding upstream build and compare persisted manifests before adoption.

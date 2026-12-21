@@ -1,5 +1,7 @@
 # [Relay](https://relay.dev) &middot; [![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/facebook/relay/blob/main/LICENSE) [![npm version](https://img.shields.io/npm/v/react-relay.svg??style=flat)](https://www.npmjs.com/package/react-relay)
 
+This fork maintains [userland request extensions and input scalar types](packages/relay-compiler/README.md) on the `compiler-extensions/21.0.1` branch. Its base is Relay v21.0.1. The upstream tracking branch stays separate.
+
 Relay is a JavaScript framework for building data-driven React applications.
 
 * **Declarative:** Never again communicate with your data store using an imperative API. Simply declare your data requirements using GraphQL and let Relay figure out how and when to fetch your data.
