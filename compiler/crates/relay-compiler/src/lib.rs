@@ -17,6 +17,7 @@ pub mod compiler_state;
 pub mod config;
 mod docblocks;
 pub mod errors;
+pub mod extension_data;
 pub mod file_source;
 pub mod file_system;
 mod get_programs;
