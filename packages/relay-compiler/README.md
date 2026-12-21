@@ -51,11 +51,29 @@ Generate plans from the final persisted operations and the schema. Include empty
 - `customScalarInputTypes` uses the same type syntax as `customScalarTypes`. It takes precedence for input positions, including lists, nested input objects and recursive references. All other scalar mappings keep their existing behavior. Reader data and the optimistic `$rawResponse` keep the output type. Use distinct exported names for different imported types in one artifact.
 - Type mappings describe the caller's values. They do not install runtime conversions or evaluate GraphQL literals. Write literals and defaults in GraphQL wire form. Keep encoders, decoders and domain validation in the client. The upstream 21.0.1 restrictions on non-null operation variable defaults and literal nulls still apply.
 
+## Build-time extensions
+
+A build driver can request a single versioned snapshot with `relay-compiler relay.config.json --extensionData <new-file>`. Give it a fresh path in a temporary directory and consume the file only after a successful exit. The driver loads the schema once, runs its extensions against the snapshot and emits their modules. The compiler never evaluates an extension from a config file. The option conflicts with `--watch` and `--validate` because a partial incremental build cannot describe a complete snapshot.
+
+Version 1 has `{version: 1, projects: {default: {operations, fragments}}}` for a single project. Multi-project builds use each selected project name. Maps are keyed by definition or variable name. No snapshot is collected without the option.
+
+| Fact | Meaning |
+| --- | --- |
+| `operations[name]` | Final server operation kind, persisted ID (null if unavailable), name location, variables and selections |
+| `variables` | Server definitions after transforms. Each has `type`, `location`, optional `provider` and optional `defaultValue`. A present null is an explicit default. Values use JSON wire form. |
+| `readerVariables`, `normalizationVariables` | Independent inputs to the corresponding runtime artifacts, including inputs removed from server documents |
+| `type` | Named type, `nonNull` for that named type, and `lists` containing outermost-first list non-null flags. For example, `[[Instant]!]` has `{name: "Instant", nonNull: false, lists: [false, true]}`. |
+| `selections` | Final server field names, aliases, parent and result types, spreads, type conditions and branches. A field's children are present for linked fields. |
+| `fragments[name]` | Server fragment type condition, location and selections. Follow fragment spreads by their compiled names. |
+| `location` | Relay source key and half-open byte span. Embedded spans are relative to the indexed GraphQL source inside the file. Generated locations have no source file. |
+
+Use the final operation ID to associate the emitted module's data with request parameters. Keep the persistence manifest for transport. The snapshot omits executable text, argument expressions and directives. It is a projection for extensions that need field and variable facts. A consumer needing those other facts must extend the protocol explicitly.
+
 ## Verify and maintain
 
 The branch `compiler-extensions/21.0.1` is based on the official `v21.0.1` tag. For a new Relay line, start from its tagged compiler and replay the extension commits after checking upstream's request generation, typegen and preload registration. Keep fixes submitted upstream independent. Remove fork changes when the upstream release supplies equivalent behavior, as verified by the fixtures and runtime test.
 
-Use the upstream Rust toolchain pinned in `compiler/rust-toolchain.toml` and Yarn Classic. From the repository root:
+Use the upstream Rust toolchain pinned in `compiler/rust-toolchain.toml` and Yarn Classic. Run these commands from the repository root.
 
 ```sh
 yarn install --frozen-lockfile

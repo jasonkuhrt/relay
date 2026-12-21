@@ -100,3 +100,90 @@ test('persisted requests are initialized before their first observer', t => {
   assert.throws(() => compile(['same', 'same']), /duplicate request extension/);
   assert.throws(() => compile([' ']), /module specifiers/);
 });
+
+test('a build receives the final server variables and the independent reader and normalization inputs', t => {
+  const root = mkdtempSync(join(tmpdir(), 'relay-data-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  const write = (file, data) => writeFileSync(join(root, file), data);
+  const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
+  const run = (...args) =>
+    execFileSync(binary, ['relay.config.json', ...args], {
+      cwd: root,
+      stdio: 'pipe',
+    });
+  mkdirSync(join(root, 'src'));
+  write(
+    'schema.graphql',
+    'scalar Instant\ninput Filter { at: Instant }\ntype Query { time(at: Instant, times: [[Instant]!], filter: Filter, label: String): Instant }',
+  );
+  write('client.graphql', 'extend type Query { local(text: String): String }');
+  write(
+    'src/Clock.js',
+    `
+    const query = graphql\`
+      query ClockQuery($at: Instant = null, $times: [[Instant]!], $filter: Filter = {at: "noon"}, $local: String) {
+        result: time(at: $at, times: $times, filter: $filter)
+        local(text: $local)
+        ...Clock_query
+      }
+    \`;
+    const fragment = graphql\`
+      fragment Clock_query on Query @argumentDefinitions(label: {type: "String", provider: "./Locale.relayprovider"}) {
+        fromProvider: time(label: $label)
+      }
+    \`;`,
+  );
+  write('operations.json', '{}');
+  write(
+    'relay.config.json',
+    JSON.stringify({
+      src: 'src',
+      schema: 'schema.graphql',
+      schemaExtensions: ['client.graphql'],
+      language: 'javascript',
+      persistConfig: {file: 'operations.json'},
+    }),
+  );
+  run('--extensionData', 'first.json');
+  run('--extensionData', 'second.json');
+  assert.deepEqual(read('first.json'), read('second.json'));
+  const {version, projects} = read('first.json');
+  assert.equal(version, 1);
+  const {operations, fragments} = projects.default;
+  const op = operations.ClockQuery;
+  assert.equal(op.kind, 'query');
+  assert.equal(op.id, Object.keys(read('operations.json'))[0]);
+  assert.equal(op.location.source_location.index, 0);
+  assert.equal(op.variables.at.defaultValue, null);
+  assert.equal(Object.hasOwn(op.variables.times, 'defaultValue'), false);
+  assert.deepEqual(op.variables.times.type, {
+    name: 'Instant',
+    nonNull: false,
+    lists: [false, true],
+  });
+  assert.deepEqual(op.variables.filter.defaultValue, {at: 'noon'});
+  assert.equal(op.variables.local, undefined);
+  assert.ok(op.readerVariables.local);
+  assert.ok(op.normalizationVariables.local);
+  assert.ok(
+    Object.values(op.normalizationVariables).some(
+      v => v.provider === './Locale.relayprovider',
+    ),
+  );
+  const field = op.selections.find(s => s.alias === 'result');
+  assert.equal(field.name, 'time');
+  assert.equal(field.parentType, 'Query');
+  assert.equal(field.type.name, 'Instant');
+  assert.ok(field.location.span.start < field.location.span.end);
+  assert.ok(
+    fragments[op.selections.find(s => s.kind === 'FragmentSpread').name],
+  );
+  assert.throws(
+    () => run('--extensionData', 'first.json'),
+    /Cannot write extension data/,
+  );
+  assert.throws(
+    () => run('--extensionData', 'next.json', '--watch'),
+    /cannot be used with/,
+  );
+});

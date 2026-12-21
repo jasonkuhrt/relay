@@ -31,6 +31,7 @@ use relay_compiler::compiler::Compiler;
 use relay_compiler::config::Config;
 use relay_compiler::config::ConfigFile;
 use relay_compiler::errors::Error as CompilerError;
+use relay_compiler::extension_data::ExtensionData;
 use relay_compiler::get_programs;
 use relay_compiler::subschema_extraction::compile_and_extract_subschema;
 use relay_lsp::DummyExtraDataProvider;
@@ -109,6 +110,11 @@ struct CompileCommand {
 
     #[clap(flatten)]
     cli_config: CliConfig,
+
+    /// Write a versioned snapshot of compiled operations for a build-time extension.
+    /// The output path must be new. Available for one-shot compilation only.
+    #[clap(long, conflicts_with_all = ["watch", "validate"])]
+    extension_data: Option<PathBuf>,
 
     /// Run the persister even if the query has not changed.
     #[clap(long)]
@@ -436,7 +442,13 @@ async fn handle_compiler_command(command: CompileCommand) -> Result<(), Error> {
         });
     }
 
-    config.generate_extra_artifacts = Some(Box::new(default_generate_extra_artifacts_fn));
+    let extensions = command
+        .extension_data
+        .map(|path| (path, ExtensionData::default()));
+    config.generate_extra_artifacts = Some(match &extensions {
+        Some((_, data)) => data.collect_with(Box::new(default_generate_extra_artifacts_fn)),
+        None => Box::new(default_generate_extra_artifacts_fn),
+    });
 
     let compiler = Compiler::new(Arc::new(config), Arc::new(ConsoleLogger));
 
@@ -451,6 +463,15 @@ async fn handle_compiler_command(command: CompileCommand) -> Result<(), Error> {
             .map_err(|err| Error::CompilerError {
                 details: format!("{}", err),
             })?;
+    }
+
+    if let Some((path, data)) = extensions {
+        data.write(&path).map_err(|source| Error::CompilerError {
+            details: format!(
+                "Cannot write extension data to {}: {source}",
+                path.display()
+            ),
+        })?;
     }
 
     info!("Done.");

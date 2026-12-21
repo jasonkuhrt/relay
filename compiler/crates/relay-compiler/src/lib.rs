@@ -17,6 +17,7 @@ pub mod compiler_state;
 pub mod config;
 mod docblocks;
 pub mod errors;
+pub mod extension_data;
 pub mod file_source;
 mod get_programs;
 mod graphql_asts;
