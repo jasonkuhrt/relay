@@ -35,6 +35,15 @@ pub struct LocalPersister {
 }
 
 impl LocalPersister {
+    /// Full repersistence writes only the operations in this build. Incremental
+    /// persistence must retain entries for unchanged documents.
+    pub fn empty(config: LocalPersistConfig) -> Self {
+        Self {
+            config,
+            query_map: DashMap::new(),
+        }
+    }
+
     pub fn new(config: LocalPersistConfig) -> Self {
         let query_map: DashMap<String, String> = match std::fs::read_to_string(&config.file) {
             Ok(content) => serde_json::from_str(&content).unwrap_or_default(),

@@ -79,6 +79,14 @@ test('persisted requests are initialized before their first observer', t => {
   const modules = ['../../one.cjs', '../../two.cjs'];
   compile(modules);
   compile(modules, '--validate');
+  write(
+    'operations.json',
+    JSON.stringify({
+      ...JSON.parse(stock[2]),
+      obsolete: 'query Removed { absent }',
+    }),
+  );
+  compile(modules, '--repersist');
   assert.equal(read('operations.json'), stock[2]);
   const require = createRequire(join(root, 'consumer.cjs'));
   const registry = require('relay-runtime').PreloadableQueryRegistry;
@@ -99,6 +107,21 @@ test('persisted requests are initialized before their first observer', t => {
   assert.notEqual(full.params, params);
   assert.throws(() => compile(['same', 'same']), /duplicate request extension/);
   assert.throws(() => compile([' ']), /module specifiers/);
+  write(
+    'relay.config.json',
+    JSON.stringify({
+      language: 'typescript',
+      src: 'src',
+      schema: 'schema.graphql',
+      customScalarTypes: {Instant: {name: 'Date', path: 'one'}},
+      customScalarInputTypes: {Instant: {name: 'Date', path: 'two'}},
+    }),
+  );
+  assert.throws(
+    () =>
+      execFileSync(binary, ['relay.config.json'], {cwd: root, stdio: 'pipe'}),
+    /distinct export names/,
+  );
 });
 
 test('a build receives the final server variables and the independent reader and normalization inputs', t => {
@@ -114,21 +137,22 @@ test('a build receives the final server variables and the independent reader and
   mkdirSync(join(root, 'src'));
   write(
     'schema.graphql',
-    'scalar Instant\ninput Filter { at: Instant }\ntype Query { time(at: Instant, times: [[Instant]!], filter: Filter, label: String): Instant }',
+    'directive @audit(reason: String) on QUERY | FIELD | VARIABLE_DEFINITION | FRAGMENT_DEFINITION\nscalar Instant\ninput Filter { at: Instant }\ntype Query { time(at: Instant, times: [[Instant]!], filter: Filter, label: String): Instant }',
   );
   write('client.graphql', 'extend type Query { local(text: String): String }');
   write(
     'src/Clock.js',
     `
     const query = graphql\`
-      query ClockQuery($at: Instant = null, $times: [[Instant]!], $filter: Filter = {at: "noon"}, $local: String) {
-        result: time(at: $at, times: $times, filter: $filter)
+      query ClockQuery($at: Instant = null @audit(reason: "variable"), $times: [[Instant]!], $filter: Filter = {at: "noon"}, $local: String) @audit(reason: "query") {
+        result: time(at: $at, times: $times, filter: $filter) @audit(reason: "field")
+        nested: time(at: "now", times: [[null, $at]], filter: {at:$at})
         local(text: $local)
         ...Clock_query
       }
     \`;
-    const fragment = graphql\`
-      fragment Clock_query on Query @argumentDefinitions(label: {type: "String", provider: "./Locale.relayprovider"}) {
+    const client = graphql\`query ClockClientQuery { local }\`;\n    const edit = graphql\`query ClockEditQuery @updatable { local }\`;\n    const fragment = graphql\`
+      fragment Clock_query on Query @audit(reason: "fragment") @argumentDefinitions(label: {type: "String", provider: "./Locale.relayprovider"}) {
         fromProvider: time(label: $label)
       }
     \`;`,
@@ -152,6 +176,20 @@ test('a build receives the final server variables and the independent reader and
   const {operations, fragments} = projects.default;
   const op = operations.ClockQuery;
   assert.equal(op.kind, 'query');
+  assert.equal(op.mode, 'server');
+  assert.equal(op.isPreloadable, false);
+  assert.match(op.artifactPath, /ClockQuery\.graphql\.js$/);
+  assert.equal(operations.ClockClientQuery.mode, 'client');
+  assert.equal(operations.ClockEditQuery.mode, 'updatable');
+  assert.equal(op.directives[0].name, 'audit');
+  assert.equal(
+    op.variables.at.directives[0].arguments.reason.value.value,
+    'variable',
+  );
+  const nested = op.selections.find(s => s.alias === 'nested');
+  assert.equal(nested.arguments.at.value.value, 'now');
+  assert.equal(nested.arguments.times.value.items[0].items[1].name, 'at');
+  assert.equal(nested.arguments.filter.value.fields.at.value.name, 'at');
   assert.equal(op.id, Object.keys(read('operations.json'))[0]);
   assert.equal(op.location.source_location.index, 0);
   assert.equal(op.variables.at.defaultValue, null);
@@ -172,6 +210,14 @@ test('a build receives the final server variables and the independent reader and
   );
   const field = op.selections.find(s => s.alias === 'result');
   assert.equal(field.name, 'time');
+  assert.equal(field.directives[0].arguments.reason.value.value, 'field');
+  assert.equal(field.arguments.at.value.kind, 'Variable');
+  assert.equal(field.arguments.at.value.name, 'at');
+  assert.ok(
+    field.arguments.at.location.span.end >
+      field.arguments.at.location.span.start,
+  );
+  assert.equal(Object.values(fragments)[0].directives[0].name, 'audit');
   assert.equal(field.parentType, 'Query');
   assert.equal(field.type.name, 'Instant');
   assert.ok(field.location.span.start < field.location.span.end);

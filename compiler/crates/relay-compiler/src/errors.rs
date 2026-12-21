@@ -166,6 +166,15 @@ pub enum Error {
 
 #[derive(Debug, Error)]
 pub enum ConfigValidationError {
+    #[error(
+        "Project `{project_name}` imports scalar type `{name}` from both `{first}` and `{second}`. Use distinct export names."
+    )]
+    ConflictingScalarImports {
+        project_name: ProjectName,
+        name: String,
+        first: PathBuf,
+        second: PathBuf,
+    },
     #[error("Root `{root_dir}` is not a directory.")]
     RootNotDirectory { root_dir: PathBuf },
 

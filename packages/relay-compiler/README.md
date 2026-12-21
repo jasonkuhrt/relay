@@ -53,21 +53,23 @@ Generate plans from the final persisted operations and the schema. Include empty
 
 ## Build-time extensions
 
-A build driver can request a single versioned snapshot with `relay-compiler relay.config.json --extensionData <new-file>`. Give it a fresh path in a temporary directory and consume the file only after a successful exit. The driver loads the schema once, runs its extensions against the snapshot and emits their modules. The compiler never evaluates an extension from a config file. The option conflicts with `--watch` and `--validate` because a partial incremental build cannot describe a complete snapshot.
+A build driver can request a single versioned snapshot with `relay-compiler relay.config.json --extensionData <new-file>`. Give it a fresh path in a temporary directory and consume the file only after a successful exit. The driver loads the schema once, runs its extensions against the snapshot and emits their modules. The compiler never evaluates an extension from a config file. A full one-shot `--repersist` rebuilds a local persistence manifest from the current operations, removing retired IDs. Incremental builds retain unchanged entries. The snapshot option conflicts with `--watch` and `--validate` because a partial incremental build cannot describe a complete snapshot.
 
 Version 1 has `{version: 1, projects: {default: {operations, fragments}}}` for a single project. Multi-project builds use each selected project name. Maps are keyed by definition or variable name. No snapshot is collected without the option.
 
 | Fact | Meaning |
 | --- | --- |
-| `operations[name]` | Final server operation kind, persisted ID (null if unavailable), name location, variables and selections |
+| `operations[name]` | `mode` (server, client or updatable), kind, artifactPath, isPreloadable, persisted ID (null if unavailable), location, directives, variables and selections |
 | `variables` | Server definitions after transforms. Each has `type`, `location`, optional `provider` and optional `defaultValue`. A present null is an explicit default. Values use JSON wire form. |
 | `readerVariables`, `normalizationVariables` | Independent inputs to the corresponding runtime artifacts, including inputs removed from server documents |
 | `type` | Named type, `nonNull` for that named type, and `lists` containing outermost-first list non-null flags. For example, `[[Instant]!]` has `{name: "Instant", nonNull: false, lists: [false, true]}`. |
-| `selections` | Final server field names, aliases, parent and result types, spreads, type conditions and branches. A field's children are present for linked fields. |
+| `selections` | Server selections for network operations, reader selections for client and updatable operations. Fields carry names, aliases, parent and result types, arguments and directives. Branches and spreads keep their type or variable condition. A field's children are present for linked fields. |
 | `fragments[name]` | Server fragment type condition, location and selections. Follow fragment spreads by their compiled names. |
 | `location` | Relay source key and half-open byte span. Embedded spans are relative to the indexed GraphQL source inside the file. Generated locations have no source file. |
 
-Use the final operation ID to associate the emitted module's data with request parameters. Keep the persistence manifest for transport. The snapshot omits executable text, argument expressions and directives. It is a projection for extensions that need field and variable facts. A consumer needing those other facts must extend the protocol explicitly.
+Use the final operation ID to associate the emitted module's data with request parameters. Keep the persistence manifest for transport. Argument entries have a location and a value tagged `Literal`, `Variable`, `Object` or `List`. Constants, including complete objects and lists, are JSON literals. Mixed objects retain named fields and their locations. Lists keep their item order. Directives retain ordered applications and named arguments. Internal compiler annotations stay private.
+
+For diagnostics, map an embedded location's zero-based index to the corresponding extracted GraphQL source in that file. Add the byte offset of the start of its content to the span endpoints before converting UTF-8 offsets to the editor's line and character convention. A standalone span is already file-relative. For generated locations, report the enclosing operation name.
 
 ## Verify and maintain
 

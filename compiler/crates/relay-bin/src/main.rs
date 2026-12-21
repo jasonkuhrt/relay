@@ -134,7 +134,7 @@ struct CompileCommand {
 
     /// Write a versioned snapshot of compiled operations for a build-time extension.
     /// The output path must be new. Available for one-shot compilation only.
-    #[clap(long, conflicts_with_all = ["watch", "validate"])]
+    #[clap(long, conflicts_with_all = ["watch", "validate", "daemon"])]
     extension_data: Option<PathBuf>,
 
     /// Run the persister even if the query has not changed.
@@ -568,6 +568,17 @@ async fn handle_compiler_command(command: CompileCommand) -> Result<(), Error> {
     }
 
     apply_default_cli_extensions(&mut config);
+    let replace_manifest = command.repersist && !command.watch && !command.validate;
+    if replace_manifest && let Some(next) = config.create_operation_persister.take() {
+        config.create_operation_persister = Some(Box::new(move |project_config| {
+            match &project_config.persist {
+                Some(PersistConfig::Local(local_config)) => {
+                    Some(Box::new(LocalPersister::empty(local_config.clone())))
+                }
+                _ => next(project_config),
+            }
+        }));
+    }
 
     config.file_source_config = if should_use_watchman(command.no_watchman) {
         FileSourceKind::Watchman
