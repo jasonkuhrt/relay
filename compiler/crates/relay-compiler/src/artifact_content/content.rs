@@ -40,6 +40,36 @@ use super::content_section::GenericSection;
 use crate::config::Config;
 use crate::config::ProjectConfig;
 
+// Both the parameter-only and full artifacts can be the first place a
+// request becomes observable. Run the same initializers before either escapes.
+fn write_request_extensions(sections: &mut ContentSections, config: &TypegenConfig) -> FmtResult {
+    if config.request_extensions.is_empty() {
+        return Ok(());
+    }
+    let mut section = GenericSection::default();
+    let esm = config.eager_es_modules || config.language == TypegenLanguage::TypeScript;
+    for (index, module) in config.request_extensions.iter().enumerate() {
+        let specifier = serde_json::to_string(module).expect("module names are JSON strings");
+        if esm {
+            writeln!(
+                section,
+                "import * as __relayExtension{index} from {specifier};"
+            )?;
+            writeln!(
+                section,
+                "__relayExtension{index}.initializeRequest(node.params);"
+            )?;
+        } else {
+            writeln!(
+                section,
+                "require({specifier}).initializeRequest(node.params);"
+            )?;
+        }
+    }
+    sections.push(ContentSection::Generic(section));
+    Ok(())
+}
+
 pub fn generate_preloadable_query_parameters(
     config: &Config,
     project_config: &ProjectConfig,
@@ -135,6 +165,8 @@ pub fn generate_preloadable_query_parameters(
     )?;
     content_sections.push(ContentSection::Generic(section));
     // -- End Query Node Section --
+
+    write_request_extensions(&mut content_sections, &project_config.typegen_config)?;
 
     // -- Begin Export Section --
     let mut section = GenericSection::default();
@@ -367,10 +399,11 @@ pub fn generate_operation(
 
     // -- Begin Types Section --
     let mut section = GenericSection::default();
+    let is_client_request = request_parameters.is_client_request();
     let generated_types = ArtifactGeneratedTypes::from_operation(
         typegen_operation,
         skip_types,
-        request_parameters.is_client_request(),
+        is_client_request,
         project_config.typegen_config.language,
     );
 
@@ -445,6 +478,10 @@ pub fn generate_operation(
     )?;
     content_sections.push(ContentSection::Generic(section));
     // -- End Query Node Hash Section --
+
+    if !is_client_request {
+        write_request_extensions(&mut content_sections, &project_config.typegen_config)?;
+    }
 
     // -- Begin PreloadableQueryRegistry Section --
     let mut section = GenericSection::default();

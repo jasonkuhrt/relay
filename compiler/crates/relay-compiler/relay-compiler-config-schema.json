@@ -50,6 +50,14 @@
             }
           ]
         },
+        "customScalarInputTypes": {
+          "description": "Overrides customScalarTypes in input positions, including nested input objects.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CustomType"
+          },
+          "default": {}
+        },
         "customScalarTypes": {
           "description": "A map from GraphQL scalar types to a custom JS type, example:\n{ \"Url\": \"String\" }\n{ \"Url\": {\"name:: \"MyURL\", \"path\": \"../src/MyUrlTypes\"} }",
           "type": "object",
@@ -171,6 +179,14 @@
           "description": "Whether to treat all JS module names as relative to './' (true) or not.\ndefault: true",
           "type": "boolean",
           "default": true
+        },
+        "requestExtensions": {
+          "description": "Modules exporting initializeRequest(params). Called in order for network\nrequests and preloadable parameters before registration or export.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         },
         "requireCustomScalarTypes": {
           "description": "Require all GraphQL scalar types mapping to be defined, will throw\nif a GraphQL scalar type doesn't have a JS type",
@@ -1448,6 +1464,14 @@
             }
           ]
         },
+        "customScalarInputTypes": {
+          "description": "Overrides customScalarTypes in input positions, including nested input objects.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CustomType"
+          },
+          "default": {}
+        },
         "customScalarTypes": {
           "description": "A map from GraphQL scalar types to a custom JS type, example:\n{ \"Url\": \"String\" }\n{ \"Url\": {\"name:: \"MyURL\", \"path\": \"../src/MyUrlTypes\"} }",
           "type": "object",
@@ -1566,6 +1590,14 @@
           "description": "Whether to treat all JS module names as relative to './' (true) or not.\ndefault: true",
           "type": "boolean",
           "default": true
+        },
+        "requestExtensions": {
+          "description": "Modules exporting initializeRequest(params). Called in order for network\nrequests and preloadable parameters before registration or export.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         },
         "requireCustomScalarTypes": {
           "description": "Require all GraphQL scalar types mapping to be defined, will throw\nif a GraphQL scalar type doesn't have a JS type",

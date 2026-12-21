@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use common::ScalarName;
@@ -13,7 +14,9 @@ use indexmap::IndexMap;
 use intern::string_key::StringKey;
 use schemars::JsonSchema;
 use serde::Deserialize;
+use serde::Deserializer;
 use serde::Serialize;
+use serde::de::Error;
 use strum::EnumIter;
 use strum::IntoEnumIterator;
 
@@ -152,6 +155,15 @@ pub struct TypegenConfig {
     #[serde(default)]
     pub custom_scalar_types: FnvIndexMap<ScalarName, CustomType>,
 
+    /// Overrides customScalarTypes in input positions, including nested input objects.
+    #[serde(default)]
+    pub custom_scalar_input_types: FnvIndexMap<ScalarName, CustomType>,
+
+    /// Modules exporting initializeRequest(params). Called in order for network
+    /// requests and preloadable parameters before registration or export.
+    #[serde(default, deserialize_with = "deserialize_request_extensions")]
+    pub request_extensions: Vec<String>,
+
     /// Require all GraphQL scalar types mapping to be defined, will throw
     /// if a GraphQL scalar type doesn't have a JS type
     #[serde(default)]
@@ -191,6 +203,26 @@ pub struct TypegenConfig {
     pub one_of_type: OneOfGeneration,
 }
 
+fn deserialize_request_extensions<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<String>, D::Error> {
+    let modules = Vec::<String>::deserialize(deserializer)?;
+    let mut seen = HashSet::new();
+    for module in &modules {
+        if module.is_empty() || module.trim() != module || module.contains(char::is_control) {
+            return Err(D::Error::custom(
+                "requestExtensions expects nonempty module specifiers without surrounding whitespace or control characters",
+            ));
+        }
+        if !seen.insert(module) {
+            return Err(D::Error::custom(format!(
+                "duplicate request extension: {module}"
+            )));
+        }
+    }
+    Ok(modules)
+}
+
 fn get_true() -> bool {
     true
 }
@@ -203,6 +235,8 @@ impl Default for TypegenConfig {
             optional_input_fields: Default::default(),
             use_import_type_syntax: Default::default(),
             custom_scalar_types: Default::default(),
+            custom_scalar_input_types: Default::default(),
+            request_extensions: Default::default(),
             require_custom_scalar_types: Default::default(),
             no_future_proof_enums: Default::default(),
             eager_es_modules: Default::default(),

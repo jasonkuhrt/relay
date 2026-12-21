@@ -1,0 +1,22 @@
+//- profile.js
+graphql`
+  query profileQuery {
+    ...profile_query
+  }
+`;
+graphql`
+  fragment profile_query on Query {
+    name
+  }
+`;
+
+//- relay.config.json
+{
+  "language": "javascript",
+  "schema": "./schema.graphql",
+  "eagerEsModules": false,
+  "requestExtensions": ["./first", "./second"]
+}
+
+//- schema.graphql
+type Query { name: String }

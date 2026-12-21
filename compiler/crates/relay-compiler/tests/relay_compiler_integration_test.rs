@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f4ae16968134971fac3e74162e89c4af>>
+ * @generated SignedSource<<300b0095811f1d129c70c3a45dbac686>>
  */
 
 mod relay_compiler_integration;
@@ -458,6 +458,27 @@ async fn repro_dangerously_unaliased_changes_output_before() {
     let input = include_str!("relay_compiler_integration/fixtures/repro_dangerously_unaliased_changes_output_before.input");
     let expected = include_str!("relay_compiler_integration/fixtures/repro_dangerously_unaliased_changes_output_before.expected");
     test_fixture(transform_fixture, file!(), "repro_dangerously_unaliased_changes_output_before.input", "relay_compiler_integration/fixtures/repro_dangerously_unaliased_changes_output_before.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn request_extensions_commonjs() {
+    let input = include_str!("relay_compiler_integration/fixtures/request_extensions_commonjs.input");
+    let expected = include_str!("relay_compiler_integration/fixtures/request_extensions_commonjs.expected");
+    test_fixture(transform_fixture, file!(), "request_extensions_commonjs.input", "relay_compiler_integration/fixtures/request_extensions_commonjs.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn request_extensions_flow() {
+    let input = include_str!("relay_compiler_integration/fixtures/request_extensions_flow.input");
+    let expected = include_str!("relay_compiler_integration/fixtures/request_extensions_flow.expected");
+    test_fixture(transform_fixture, file!(), "request_extensions_flow.input", "relay_compiler_integration/fixtures/request_extensions_flow.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn request_extensions_typescript() {
+    let input = include_str!("relay_compiler_integration/fixtures/request_extensions_typescript.input");
+    let expected = include_str!("relay_compiler_integration/fixtures/request_extensions_typescript.expected");
+    test_fixture(transform_fixture, file!(), "request_extensions_typescript.input", "relay_compiler_integration/fixtures/request_extensions_typescript.expected", input, expected).await;
 }
 
 #[tokio::test]

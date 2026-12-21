@@ -1,0 +1,20 @@
+//- clock.js
+graphql`
+  mutation clockMutation($at: Instant!) @raw_response_type {
+    setTime(at: $at)
+  }
+`;
+
+//- relay.config.json
+{
+  "language": "flow",
+  "schema": "./schema.graphql",
+  "customScalarTypes": { "Instant": "number" },
+  "customScalarInputTypes": { "Instant": "string" },
+  "requestExtensions": ["Time"]
+}
+
+//- schema.graphql
+scalar Instant
+type Query { time: Instant }
+type Mutation { setTime(at: Instant!): Instant! }
