@@ -1,0 +1,32 @@
+//- schedule.ts
+graphql`
+  query scheduleQuery(
+    $at: Instant = "2026-01-01T00:00:00Z"
+    $filter: Filter
+  ) @preloadable {
+    available(at: $at, filter: $filter)
+  }
+`;
+
+//- relay.config.json
+{
+  "language": "typescript",
+  "schema": "./schema.graphql",
+  "useImportTypeSyntax": true,
+  "requestExtensions": ["#time", "@example/trace"],
+  "customScalarTypes": {
+    "Instant": { "name": "Time", "path": "example/time" }
+  },
+  "customScalarInputTypes": {
+    "Instant": { "name": "TimeInput", "path": "example/time" }
+  },
+  "persistConfig": { "file": "./operations.json" }
+}
+
+//- operations.json
+{}
+
+//- schema.graphql
+scalar Instant
+input Filter { times: [Instant!]!, next: Filter }
+type Query { available(at: Instant, filter: Filter): [Instant!]! }

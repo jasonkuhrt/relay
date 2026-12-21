@@ -50,6 +50,14 @@
             }
           ]
         },
+        "customScalarInputTypes": {
+          "description": "Overrides customScalarTypes in input positions, including nested input objects.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CustomType"
+          },
+          "default": {}
+        },
         "customScalarTypes": {
           "description": "A map from GraphQL scalar types to a custom JS type, example:\n{ \"Url\": \"String\" }\n{ \"Url\": {\"name:: \"MyURL\", \"path\": \"../src/MyUrlTypes\"} }",
           "type": "object",
@@ -180,6 +188,14 @@
             "allowIncrementalDelivery": null,
             "enableCells": null,
             "mode": "nextjs"
+          }
+        },
+        "requestExtensions": {
+          "description": "Modules exporting initializeRequest(params). Called in order for network\nrequests and preloadable parameters before registration or export.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
           }
         },
         "requireCustomScalarTypes": {
@@ -1622,6 +1638,14 @@
             }
           ]
         },
+        "customScalarInputTypes": {
+          "description": "Overrides customScalarTypes in input positions, including nested input objects.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CustomType"
+          },
+          "default": {}
+        },
         "customScalarTypes": {
           "description": "A map from GraphQL scalar types to a custom JS type, example:\n{ \"Url\": \"String\" }\n{ \"Url\": {\"name:: \"MyURL\", \"path\": \"../src/MyUrlTypes\"} }",
           "type": "object",
@@ -1749,6 +1773,14 @@
             "allowIncrementalDelivery": null,
             "enableCells": null,
             "mode": "nextjs"
+          }
+        },
+        "requestExtensions": {
+          "description": "Modules exporting initializeRequest(params). Called in order for network\nrequests and preloadable parameters before registration or export.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
           }
         },
         "requireCustomScalarTypes": {

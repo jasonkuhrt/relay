@@ -2483,6 +2483,19 @@ fn transform_non_nullable_type_reference_into_assertion_ast(
     }
 }
 
+fn configured_scalar_type(
+    custom_scalar: &CustomType,
+    custom_scalars: &mut CustomScalarsImports,
+) -> AST {
+    match custom_scalar {
+        CustomType::Name(name) => AST::RawType(*name),
+        CustomType::Path(CustomTypeImport { name, path }) => {
+            custom_scalars.insert((*name, path.clone()));
+            AST::RawType(*name)
+        }
+    }
+}
+
 fn transform_graphql_scalar_type(
     typegen_context: &'_ TypegenContext<'_>,
     scalar: ScalarID,
@@ -2534,14 +2547,7 @@ fn transform_graphql_scalar_type(
         .custom_scalar_types
         .get(&scalar_name.item)
     {
-        match custom_scalar {
-            CustomType::Name(custom_scalar) => AST::RawType(*custom_scalar),
-            CustomType::Path(CustomTypeImport { name, path }) => {
-                custom_scalars.insert((*name, path.clone()));
-
-                AST::RawType(*name)
-            }
-        }
+        configured_scalar_type(custom_scalar, custom_scalars)
     } else if scalar_name.item == *TYPE_ID || scalar_name.item == *TYPE_STRING {
         AST::String
     } else if scalar_name.item == *TYPE_FLOAT || scalar_name.item == *TYPE_INT {
@@ -2753,7 +2759,17 @@ fn transform_non_nullable_input_type(
         ))),
         TypeReference::Named(named_type) => match named_type {
             Type::Scalar(scalar) => {
-                transform_graphql_scalar_type(typegen_context, *scalar, custom_scalars)
+                let name = typegen_context.schema.scalar(*scalar).name.item;
+                if let Some(input) = typegen_context
+                    .project_config
+                    .typegen_config
+                    .custom_scalar_input_types
+                    .get(&name)
+                {
+                    configured_scalar_type(input, custom_scalars)
+                } else {
+                    transform_graphql_scalar_type(typegen_context, *scalar, custom_scalars)
+                }
             }
             Type::Enum(enum_id) => {
                 transform_graphql_enum_type(typegen_context.schema, *enum_id, encountered_enums)
