@@ -641,6 +641,25 @@ impl Config {
         }
 
         for (&project_name, project_config) in &self.projects {
+            let types = &project_config.typegen_config;
+            let mut imports = FnvIndexMap::default();
+            for mapping in types
+                .custom_scalar_types
+                .values()
+                .chain(types.custom_scalar_input_types.values())
+            {
+                if let CustomType::Path(import) = mapping
+                    && let Some(first) = imports.insert(import.name, &import.path)
+                    && first != &import.path
+                {
+                    errors.push(ConfigValidationError::ConflictingScalarImports {
+                        project_name,
+                        name: import.name.to_string(),
+                        first: first.clone(),
+                        second: import.path.clone(),
+                    });
+                }
+            }
             // there should be a source for each project matching the project name
             if !project_names.contains(&project_name) {
                 errors.push(ConfigValidationError::ProjectSourceMissing { project_name });

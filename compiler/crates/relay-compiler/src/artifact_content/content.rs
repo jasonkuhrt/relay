@@ -42,31 +42,37 @@ use crate::config::ProjectConfig;
 
 // Both the parameter-only and full artifacts can be the first place a
 // request becomes observable. Run the same initializers before either escapes.
-fn write_request_extensions(sections: &mut ContentSections, config: &TypegenConfig) -> FmtResult {
-    if config.request_extensions.is_empty() {
-        return Ok(());
-    }
-    let mut section = GenericSection::default();
-    let esm = config.eager_es_modules || config.language == TypegenLanguage::TypeScript;
-    for (index, module) in config.request_extensions.iter().enumerate() {
-        let specifier = serde_json::to_string(module).expect("module names are JSON strings");
-        if esm {
+fn request_extension_imports(config: &TypegenConfig) -> Result<GenericSection, FmtError> {
+    let mut imports = GenericSection::default();
+    if config.eager_es_modules || config.language == TypegenLanguage::TypeScript {
+        for (index, module) in config.request_extensions.iter().enumerate() {
+            let specifier = serde_json::to_string(module).expect("module names are JSON strings");
             writeln!(
-                section,
+                imports,
                 "import * as __relayExtension{index} from {specifier};"
             )?;
+        }
+    }
+    Ok(imports)
+}
+
+fn write_request_extensions(sections: &mut ContentSections, config: &TypegenConfig) -> FmtResult {
+    let mut calls = GenericSection::default();
+    for (index, module) in config.request_extensions.iter().enumerate() {
+        if config.eager_es_modules || config.language == TypegenLanguage::TypeScript {
             writeln!(
-                section,
+                calls,
                 "__relayExtension{index}.initializeRequest(node.params);"
             )?;
         } else {
+            let specifier = serde_json::to_string(module).expect("module names are JSON strings");
             writeln!(
-                section,
+                calls,
                 "require({specifier}).initializeRequest(node.params);"
             )?;
         }
     }
-    sections.push(ContentSection::Generic(section));
+    sections.push(ContentSection::Generic(calls));
     Ok(())
 }
 
@@ -143,6 +149,9 @@ pub fn generate_preloadable_query_parameters(
     // -- End Types Section --
 
     // -- Begin Query Node Section --
+    content_sections.push(ContentSection::Generic(request_extension_imports(
+        &project_config.typegen_config,
+    )?));
     let preloadable_request = printer.print_preloadable_request(
         schema,
         request_parameters,
@@ -443,6 +452,11 @@ pub fn generate_operation(
 
     let mut top_level_statements = Default::default();
     // -- Begin Query Node Section --
+    if !is_client_request {
+        content_sections.push(ContentSection::Generic(request_extension_imports(
+            &project_config.typegen_config,
+        )?));
+    }
     let request = printer.print_request(
         schema,
         normalization_operation,

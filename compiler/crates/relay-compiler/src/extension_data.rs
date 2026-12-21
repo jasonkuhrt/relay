@@ -18,8 +18,10 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use common::Location;
+use graphql_ir::Argument;
 use graphql_ir::ConditionValue;
 use graphql_ir::ConstantValue;
+use graphql_ir::Directive;
 use graphql_ir::Field;
 use graphql_ir::ProvidedVariableMetadata;
 use graphql_ir::Selection;
@@ -27,6 +29,7 @@ use graphql_ir::VariableDefinition;
 use intern::Lookup;
 use relay_codegen::QueryID;
 use relay_transforms::Programs;
+use relay_transforms::is_operation_preloadable;
 use schema::SDLSchema;
 use schema::Schema;
 use schema::Type;
@@ -87,6 +90,10 @@ struct Project {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Operation {
+    mode: Mode,
+    artifact_path: String,
+    is_preloadable: bool,
+    directives: Vec<AppliedDirective>,
     kind: String,
     id: Option<String>,
     location: Location,
@@ -99,6 +106,7 @@ struct Operation {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Fragment {
+    directives: Vec<AppliedDirective>,
     type_condition: &'static str,
     location: Location,
     selections: Vec<Selected>,
@@ -109,6 +117,7 @@ type Variables = BTreeMap<&'static str, Variable>;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Variable {
+    directives: Vec<AppliedDirective>,
     r#type: Reference,
     location: Location,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -125,41 +134,62 @@ struct Reference {
     lists: Vec<bool>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Mode {
+    Server,
+    Client,
+    Updatable,
+}
+
 fn project_data(schema: &SDLSchema, programs: &Programs, artifacts: &[Artifact]) -> Project {
     let mut operations = BTreeMap::new();
     for artifact in artifacts {
-        let ArtifactContent::Operation {
-            normalization_operation,
-            reader_operation,
-            id_and_text_hash,
-            ..
-        } = &artifact.content
-        else {
-            continue;
+        let (reader, normalization, id) = match &artifact.content {
+            ArtifactContent::Operation {
+                reader_operation,
+                normalization_operation,
+                id_and_text_hash,
+                ..
+            } => (
+                reader_operation.as_ref(),
+                Some(normalization_operation.as_ref()),
+                id_and_text_hash.as_ref(),
+            ),
+            ArtifactContent::UpdatableQuery {
+                reader_operation, ..
+            } => (reader_operation.as_ref(), None, None),
+            _ => continue,
         };
-        let Some(server) = programs
-            .operation_text
-            .operation(normalization_operation.name.item)
-        else {
-            continue;
-        };
-        let id = match id_and_text_hash {
-            Some(QueryID::Persisted { id, .. }) => Some(id.clone()),
-            _ => None,
-        };
+        let server = normalization
+            .and_then(|op| programs.operation_text.operation(op.name.item))
+            .map(AsRef::as_ref);
+        let definition = server.unwrap_or(reader);
         operations.insert(
-            server.name.item.to_string(),
+            definition.name.item.to_string(),
             Operation {
-                kind: server.kind.to_string(),
-                id,
-                location: server.name.location,
-                variables: variables(schema, &server.variable_definitions),
-                reader_variables: variables(schema, &reader_operation.variable_definitions),
-                normalization_variables: variables(
-                    schema,
-                    &normalization_operation.variable_definitions,
-                ),
-                selections: selections(schema, &server.selections),
+                mode: match (server, normalization) {
+                    (Some(_), _) => Mode::Server,
+                    (None, Some(_)) => Mode::Client,
+                    (None, None) => Mode::Updatable,
+                },
+                artifact_path: artifact.path.to_string_lossy().replace('\\', "/"),
+                is_preloadable: normalization.is_some_and(is_operation_preloadable),
+                directives: directives(&definition.directives),
+                kind: definition.kind.to_string(),
+                id: match id {
+                    Some(QueryID::Persisted { id, .. }) => Some(id.clone()),
+                    _ => None,
+                },
+                location: definition.name.location,
+                variables: server
+                    .map(|op| variables(schema, &op.variable_definitions))
+                    .unwrap_or_default(),
+                reader_variables: variables(schema, &reader.variable_definitions),
+                normalization_variables: normalization
+                    .map(|op| variables(schema, &op.variable_definitions))
+                    .unwrap_or_default(),
+                selections: selections(schema, &definition.selections),
             },
         );
     }
@@ -170,6 +200,7 @@ fn project_data(schema: &SDLSchema, programs: &Programs, artifacts: &[Artifact])
             (
                 fragment.name.item.to_string(),
                 Fragment {
+                    directives: directives(&fragment.directives),
                     type_condition: schema.get_type_name(fragment.type_condition).lookup(),
                     location: fragment.name.location,
                     selections: selections(schema, &fragment.selections),
@@ -214,6 +245,7 @@ fn variables(schema: &SDLSchema, definitions: &[VariableDefinition]) -> Variable
             (
                 def.name.item.0.lookup(),
                 Variable {
+                    directives: directives(&def.directives),
                     r#type: type_reference(schema, &def.type_),
                     location: def.name.location,
                     default_value: def.default_value.as_ref().map(|v| constant(&v.item)),
@@ -243,9 +275,78 @@ fn constant(value: &ConstantValue) -> Value {
 }
 
 #[derive(Serialize)]
+struct AppliedDirective {
+    name: &'static str,
+    location: Location,
+    arguments: Arguments,
+}
+
+fn directives(input: &[Directive]) -> Vec<AppliedDirective> {
+    input
+        .iter()
+        .filter(|d| d.data.is_none())
+        .map(|d| AppliedDirective {
+            name: d.name.item.0.lookup(),
+            location: d.location,
+            arguments: arguments(&d.arguments),
+        })
+        .collect()
+}
+
+type Arguments = BTreeMap<&'static str, ArgumentValue>;
+
+#[derive(Serialize)]
+struct ArgumentValue {
+    location: Location,
+    value: Input,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind")]
+enum Input {
+    Variable { name: &'static str },
+    Literal { value: Value },
+    List { items: Vec<Input> },
+    Object { fields: Arguments },
+}
+
+fn input(value: &graphql_ir::Value) -> Input {
+    match value {
+        graphql_ir::Value::Constant(value) => Input::Literal {
+            value: constant(value),
+        },
+        graphql_ir::Value::Variable(variable) => Input::Variable {
+            name: variable.name.item.0.lookup(),
+        },
+        graphql_ir::Value::List(values) => Input::List {
+            items: values.iter().map(input).collect(),
+        },
+        graphql_ir::Value::Object(fields) => Input::Object {
+            fields: arguments(fields),
+        },
+    }
+}
+
+fn arguments(args: &[Argument]) -> Arguments {
+    args.iter()
+        .map(|arg| {
+            (
+                arg.name.item.0.lookup(),
+                ArgumentValue {
+                    location: arg.value.location,
+                    value: input(&arg.value.item),
+                },
+            )
+        })
+        .collect()
+}
+
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 enum Selected {
     Field {
+        arguments: Arguments,
+        directives: Vec<AppliedDirective>,
         parent_type: Option<&'static str>,
         name: &'static str,
         alias: Option<&'static str>,
@@ -255,11 +356,14 @@ enum Selected {
         selections: Vec<Selected>,
     },
     InlineFragment {
+        directives: Vec<AppliedDirective>,
         type_condition: Option<&'static str>,
         location: Location,
         selections: Vec<Selected>,
     },
     FragmentSpread {
+        arguments: Arguments,
+        directives: Vec<AppliedDirective>,
         name: String,
         location: Location,
     },
@@ -275,6 +379,8 @@ fn field(schema: &SDLSchema, node: &impl Field, children: &[Selection]) -> Selec
     let definition = node.definition();
     let field = schema.field(definition.item);
     Selected::Field {
+        arguments: arguments(node.arguments()),
+        directives: directives(node.directives()),
         parent_type: field.parent_type.map(|t| schema.get_type_name(t).lookup()),
         name: field.name.item.lookup(),
         alias: node.alias().map(|alias| alias.item.lookup()),
@@ -291,6 +397,7 @@ fn selections(schema: &SDLSchema, nodes: &[Selection]) -> Vec<Selected> {
             Selection::ScalarField(node) => field(schema, node.as_ref(), &[]),
             Selection::LinkedField(node) => field(schema, node.as_ref(), &node.selections),
             Selection::InlineFragment(node) => Selected::InlineFragment {
+                directives: directives(&node.directives),
                 type_condition: node
                     .type_condition
                     .map(|t| schema.get_type_name(t).lookup()),
@@ -298,6 +405,8 @@ fn selections(schema: &SDLSchema, nodes: &[Selection]) -> Vec<Selected> {
                 selections: selections(schema, &node.selections),
             },
             Selection::FragmentSpread(node) => Selected::FragmentSpread {
+                arguments: arguments(&node.arguments),
+                directives: directives(&node.directives),
                 name: node.fragment.item.to_string(),
                 location: node.fragment.location,
             },
