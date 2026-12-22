@@ -86,8 +86,8 @@ jobs:
           - target: ubuntu-latest
             os: ubuntu-latest
             features: vendored
-          - target: macos-latest
-            os: macos-latest
+          - target: macos-15-intel
+            os: macos-15-intel
           - target: windows-latest
             os: windows-latest
     runs-on: ${{ matrix.target.os }}
@@ -162,7 +162,7 @@ jobs:
             features: vendored
             packages: musl-tools
           - target: x86_64-apple-darwin
-            os: macos-latest
+            os: macos-15-intel
             build-name: relay
             artifact-name: relay-bin-macos-x64
           - target: aarch64-apple-darwin
