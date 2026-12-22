@@ -4,7 +4,7 @@ Give each generated network request to a JavaScript module before its first use.
 
 ## Configure a project
 
-Add these keys beside `language` in a Relay project. Both additions are optional.
+Add these keys beside `language` in a Relay project. Each is optional.
 
 ```json
 {
@@ -50,6 +50,29 @@ Generate plans from the final persisted operations and the schema. Include empty
 - The hook applies to network queries, mutations and subscriptions including generated operations. Fragments, split operations, client-only requests and updatable queries have no network request to initialize. Hooks participate in the artifact signature. They do not change server documents or persistence IDs.
 - `customScalarInputTypes` uses the same type syntax as `customScalarTypes`. It takes precedence for input positions, including lists, nested input objects and recursive references. All other scalar mappings keep their existing behavior. Reader data and the optimistic `$rawResponse` keep the output type. Use distinct exported names for different imported types in one artifact.
 - Type mappings describe the caller's values. They do not install runtime conversions or evaluate GraphQL literals. Write literals and defaults in GraphQL wire form. Keep encoders, decoders and domain validation in the client. The upstream 21.0.1 restrictions on non-null operation variable defaults and literal nulls still apply.
+
+## Types that hold only the current schema's cases
+
+`noFutureProofAbstractTypes` is the counterpart of Relay's `noFutureProofEnums` for unions and interfaces. Both default to `false`. Enable them when the client is rebuilt with every schema change and the deploy process handles older clients. A type added to a union or interface then becomes a type error where a match misses it.
+
+```json
+{
+  "noFutureProofEnums": true,
+  "noFutureProofAbstractTypes": true
+}
+```
+
+With `noFutureProofAbstractTypes` on, the generated types follow the object types possible in the current schema:
+
+| Selection | Off | On |
+| --- | --- | --- |
+| A branch for every possible type | A further `__typename: "%other"` branch | Only the named branches |
+| A branch for some possible types | A further `__typename: "%other"` branch | The same, since `"%other"` stands for the types without a branch |
+| `... on Titled { title }` where every possible type implements `Titled` | `title?: string` | `title: string` |
+| A fragment with `@alias` whose condition every possible type satisfies | Nullable | Non-null |
+| A condition some possible types fail | Optional, or nullable with `@alias` | The same |
+
+`@skip` and `@include` keep a field optional and an alias nullable. The option changes generated types alone: runtime artifacts, server documents, persistence IDs, validation and `$rawResponse` types stay the same.
 
 ## Build-time extensions
 

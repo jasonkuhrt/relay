@@ -137,6 +137,11 @@
             "surface": null
           }
         },
+        "noFutureProofAbstractTypes": {
+          "description": "This option controls whether or not the types generated for a selection on a union or\ninterface allow for object types that may be added to it in the future. When enabled:\n- the `\"%other\"` branch is omitted when the selection has a branch for every current type.\n- fields behind a type condition are not optional, and an aliased fragment is not nullable,\n  when every current type satisfies that condition.\nEnabling this means you will have to update your application whenever the GraphQL server\nschema adds a new type to a union or interface to prevent it from breaking.",
+          "type": "boolean",
+          "default": false
+        },
         "noFutureProofEnums": {
           "description": "This option controls whether or not a catch-all entry is added to enum type definitions\nfor values that may be added in the future. Enabling this means you will have to update\nyour application whenever the GraphQL server schema adds new enum values to prevent it\nfrom breaking.",
           "type": "boolean",
@@ -1720,6 +1725,11 @@
             "operationModuleProvider": null,
             "surface": null
           }
+        },
+        "noFutureProofAbstractTypes": {
+          "description": "This option controls whether or not the types generated for a selection on a union or\ninterface allow for object types that may be added to it in the future. When enabled:\n- the `\"%other\"` branch is omitted when the selection has a branch for every current type.\n- fields behind a type condition are not optional, and an aliased fragment is not nullable,\n  when every current type satisfies that condition.\nEnabling this means you will have to update your application whenever the GraphQL server\nschema adds a new type to a union or interface to prevent it from breaking.",
+          "type": "boolean",
+          "default": false
         },
         "noFutureProofEnums": {
           "description": "This option controls whether or not a catch-all entry is added to enum type definitions\nfor values that may be added in the future. Enabling this means you will have to update\nyour application whenever the GraphQL server schema adds new enum values to prevent it\nfrom breaking.",

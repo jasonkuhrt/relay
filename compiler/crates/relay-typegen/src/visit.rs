@@ -1530,6 +1530,7 @@ fn selections_to_babel(
         enable_typename_discriminated_unions,
     ) {
         get_discriminated_union_ast(
+            concrete_type,
             by_concrete_type,
             &base_fields,
             typegen_context,
@@ -1656,6 +1657,7 @@ fn get_merged_object_with_optional_fields(
 
 #[allow(clippy::too_many_arguments)]
 fn get_discriminated_union_ast(
+    parent_type: &Type,
     by_concrete_type: IndexMap<Type, Vec<TypeSelection>>,
     base_fields: &IndexMap<StringKey, TypeSelection>,
     typegen_context: &'_ TypegenContext<'_>,
@@ -1667,6 +1669,19 @@ fn get_discriminated_union_ast(
     runtime_imports: &mut RuntimeImports,
     custom_error_import: &mut Option<CustomTypeImport>,
 ) -> AST {
+    // Users can specify a config option to omit the "%other" branch where the
+    // selection already has a branch for every type in the current schema. A
+    // partial selection keeps it, since it stands for the remaining types.
+    let is_exhaustive = typegen_context
+        .project_config
+        .typegen_config
+        .no_future_proof_abstract_types
+        && typegen_context
+            .schema
+            .possible_objects(*parent_type)
+            .into_iter()
+            .all(|object| by_concrete_type.contains_key(&Type::Object(object)));
+
     let mut types: Vec<Vec<Prop>> = Vec::new();
     let mut typename_aliases = IndexSet::new();
     for (concrete_type, concrete_type_selections) in by_concrete_type {
@@ -1699,20 +1714,23 @@ fn get_discriminated_union_ast(
                 .collect(),
         );
     }
-    types.push(
-        typename_aliases
-            .iter()
-            .map(|typename_alias| {
-                Prop::KeyValuePair(KeyValuePairProp {
-                    key: *typename_alias,
-                    read_only: true,
-                    optional: false,
-                    value: AST::OtherTypename,
-                })
-            })
-            .collect(),
-    );
 
+    if !is_exhaustive {
+        // Add the __typename: "%other" branch of the discriminated union.
+        types.push(
+            typename_aliases
+                .iter()
+                .map(|typename_alias| {
+                    Prop::KeyValuePair(KeyValuePairProp {
+                        key: *typename_alias,
+                        read_only: true,
+                        optional: false,
+                        value: AST::OtherTypename,
+                    })
+                })
+                .collect(),
+        );
+    }
     AST::Union(SortedASTList::new(
         types
             .into_iter()

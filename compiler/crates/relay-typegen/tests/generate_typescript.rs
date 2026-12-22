@@ -135,6 +135,9 @@ pub async fn transform_fixture(fixture: &Fixture<'_>) -> Result<String, String> 
             use_import_type_syntax: fixture
                 .content
                 .contains("# typegen_config.use_import_type_syntax = true"),
+            no_future_proof_abstract_types: fixture
+                .content
+                .contains("# typegen_config.no_future_proof_abstract_types = true"),
             custom_error_type,
             rsc_node_type: if fixture.content.contains("# relay:rsc_node_type = unknown") {
                 Some(CustomType::Name("unknown".intern()))

@@ -166,6 +166,9 @@ pub async fn transform_fixture(fixture: &Fixture<'_>) -> Result<String, String> 
         typegen_config: TypegenConfig {
             language: TypegenLanguage::Flow,
             custom_scalar_types,
+            no_future_proof_abstract_types: fixture
+                .content
+                .contains("# typegen_config.no_future_proof_abstract_types = true"),
             custom_error_type,
             rsc_node_type: if fixture.content.contains("# relay:rsc_node_type = unknown") {
                 Some(CustomType::Name("unknown".intern()))

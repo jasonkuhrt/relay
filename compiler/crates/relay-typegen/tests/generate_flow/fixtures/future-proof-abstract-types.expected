@@ -1,0 +1,287 @@
+==================================== INPUT ====================================
+query ExhaustiveBranchesQuery {
+  titled {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+  titledInterface {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+}
+
+query PartialBranchesQuery {
+  media {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+}
+
+query EveryTypeMatchesQuery($skip: Boolean!) {
+  titled {
+    ... on Titled {
+      title
+    }
+    ... on Titled @alias(as: "aliased") {
+      title
+    }
+    ...TitledFragment @alias(as: "aliasedSpread")
+    ... on Titled @skip(if: $skip) {
+      skipped: title
+    }
+    ... on Titled @skip(if: $skip) @alias(as: "skippedAlias") {
+      title
+      ... on Titled @alias(as: "nestedAlias") {
+        title
+      }
+    }
+  }
+}
+
+query SomeTypesMatchQuery {
+  media {
+    ... on Titled {
+      title
+    }
+    ... on Titled @alias(as: "aliased") {
+      title
+    }
+    ...TitledFragment @alias(as: "aliasedSpread")
+  }
+}
+
+query NestedConditionsQuery {
+  media {
+    __typename
+    ... on Titled {
+      ... on Book {
+        pages
+      }
+    }
+    ... on Film {
+      ... on Titled {
+        title
+      }
+      ... on Titled @alias(as: "aliased") {
+        title
+      }
+    }
+    ... on Leaflet {
+      note
+    }
+  }
+}
+
+fragment TitledFragment on Titled {
+  title
+}
+
+fragment UnionFragment on TitledMedia {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    ... on Titled {
+      title
+    }
+  }
+}
+
+%extensions%
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Titled {
+  title: String!
+  pages: Int
+}
+
+type Film implements Titled {
+  title: String!
+  minutes: Int
+}
+
+type Leaflet {
+  note: String
+}
+
+union TitledMedia = Book | Film
+
+union Media = Book | Film | Leaflet
+
+extend type Query {
+  titled: TitledMedia
+  titledInterface: Titled
+  media: Media
+}
+==================================== OUTPUT ===================================
+import type { TitledFragment$fragmentType } from "TitledFragment.graphql";
+export type EveryTypeMatchesQuery$variables = {
+  skip: CustomBoolean,
+};
+export type EveryTypeMatchesQuery$data = {
+  readonly titled: ?{
+    readonly aliased: ?{
+      readonly title: string,
+    },
+    readonly aliasedSpread: ?{
+      readonly $fragmentSpreads: TitledFragment$fragmentType,
+    },
+    readonly skipped?: string,
+    readonly skippedAlias?: ?{
+      readonly nestedAlias: {
+        readonly title: string,
+      },
+      readonly title: string,
+    },
+    readonly title?: string,
+  },
+};
+export type EveryTypeMatchesQuery = {
+  response: EveryTypeMatchesQuery$data,
+  variables: EveryTypeMatchesQuery$variables,
+};
+-------------------------------------------------------------------------------
+export type ExhaustiveBranchesQuery$variables = {};
+export type ExhaustiveBranchesQuery$data = {
+  readonly titled: ?({
+    readonly __typename: "Book",
+    readonly pages: ?number,
+  } | {
+    readonly __typename: "Film",
+    readonly minutes: ?number,
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
+  }),
+  readonly titledInterface: ?({
+    readonly __typename: "Book",
+    readonly pages: ?number,
+  } | {
+    readonly __typename: "Film",
+    readonly minutes: ?number,
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
+  }),
+};
+export type ExhaustiveBranchesQuery = {
+  response: ExhaustiveBranchesQuery$data,
+  variables: ExhaustiveBranchesQuery$variables,
+};
+-------------------------------------------------------------------------------
+export type NestedConditionsQuery$variables = {};
+export type NestedConditionsQuery$data = {
+  readonly media: ?({
+    readonly __typename: "Book",
+    readonly pages?: ?number,
+  } | {
+    readonly __typename: "Film",
+    readonly aliased: ?{
+      readonly title: string,
+    },
+    readonly title?: string,
+  } | {
+    readonly __typename: "Leaflet",
+    readonly note: ?string,
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
+  }),
+};
+export type NestedConditionsQuery = {
+  response: NestedConditionsQuery$data,
+  variables: NestedConditionsQuery$variables,
+};
+-------------------------------------------------------------------------------
+export type PartialBranchesQuery$variables = {};
+export type PartialBranchesQuery$data = {
+  readonly media: ?({
+    readonly __typename: "Book",
+    readonly pages: ?number,
+  } | {
+    readonly __typename: "Film",
+    readonly minutes: ?number,
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
+  }),
+};
+export type PartialBranchesQuery = {
+  response: PartialBranchesQuery$data,
+  variables: PartialBranchesQuery$variables,
+};
+-------------------------------------------------------------------------------
+import type { TitledFragment$fragmentType } from "TitledFragment.graphql";
+export type SomeTypesMatchQuery$variables = {};
+export type SomeTypesMatchQuery$data = {
+  readonly media: ?{
+    readonly aliased: ?{
+      readonly title: string,
+    },
+    readonly aliasedSpread: ?{
+      readonly $fragmentSpreads: TitledFragment$fragmentType,
+    },
+    readonly title?: string,
+  },
+};
+export type SomeTypesMatchQuery = {
+  response: SomeTypesMatchQuery$data,
+  variables: SomeTypesMatchQuery$variables,
+};
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type TitledFragment$fragmentType: FragmentType;
+export type TitledFragment$data = {
+  readonly title: string,
+  readonly $fragmentType: TitledFragment$fragmentType,
+};
+export type TitledFragment$key = {
+  readonly $data?: TitledFragment$data,
+  readonly $fragmentSpreads: TitledFragment$fragmentType,
+  ...
+};
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type UnionFragment$fragmentType: FragmentType;
+export type UnionFragment$data = {
+  readonly __typename: "Book",
+  readonly pages: ?number,
+  readonly $fragmentType: UnionFragment$fragmentType,
+} | {
+  readonly __typename: "Film",
+  readonly title?: string,
+  readonly $fragmentType: UnionFragment$fragmentType,
+} | {
+  // This will never be '%other', but we need some
+  // value in case none of the concrete values match.
+  readonly __typename: "%other",
+  readonly $fragmentType: UnionFragment$fragmentType,
+};
+export type UnionFragment$key = {
+  readonly $data?: UnionFragment$data,
+  readonly $fragmentSpreads: UnionFragment$fragmentType,
+  ...
+};

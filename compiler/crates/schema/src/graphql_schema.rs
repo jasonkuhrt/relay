@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashSet;
 use std::fmt::Result as FmtResult;
 use std::fmt::Write;
 
@@ -175,6 +176,21 @@ pub trait Schema {
                 sub_id == super_id || interface.interfaces.contains(&super_id)
             }
             _ => maybe_subtype == super_type,
+        }
+    }
+
+    /// The object types a value of this type can have in the current schema.
+    /// Unlike `is_named_type_subtype_of`, comparing these sets can answer
+    /// whether every member of a union implements an interface.
+    fn possible_objects(&self, type_: Type) -> HashSet<ObjectID>
+    where
+        Self: Sized,
+    {
+        match type_ {
+            Type::Object(id) => HashSet::from([id]),
+            Type::Interface(id) => self.interface(id).recursively_implementing_objects(self),
+            Type::Union(id) => self.union(id).members.iter().copied().collect(),
+            Type::Enum(_) | Type::InputObject(_) | Type::Scalar(_) => HashSet::new(),
         }
     }
 

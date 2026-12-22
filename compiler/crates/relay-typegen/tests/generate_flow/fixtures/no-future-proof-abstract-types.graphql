@@ -1,0 +1,134 @@
+# typegen_config.no_future_proof_abstract_types = true
+query ExhaustiveBranchesQuery {
+  titled {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+  titledInterface {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+}
+
+query PartialBranchesQuery {
+  media {
+    __typename
+    ... on Book {
+      pages
+    }
+    ... on Film {
+      minutes
+    }
+  }
+}
+
+query EveryTypeMatchesQuery($skip: Boolean!) {
+  titled {
+    ... on Titled {
+      title
+    }
+    ... on Titled @alias(as: "aliased") {
+      title
+    }
+    ...TitledFragment @alias(as: "aliasedSpread")
+    ... on Titled @skip(if: $skip) {
+      skipped: title
+    }
+    ... on Titled @skip(if: $skip) @alias(as: "skippedAlias") {
+      title
+      ... on Titled @alias(as: "nestedAlias") {
+        title
+      }
+    }
+  }
+}
+
+query SomeTypesMatchQuery {
+  media {
+    ... on Titled {
+      title
+    }
+    ... on Titled @alias(as: "aliased") {
+      title
+    }
+    ...TitledFragment @alias(as: "aliasedSpread")
+  }
+}
+
+query NestedConditionsQuery {
+  media {
+    __typename
+    ... on Titled {
+      ... on Book {
+        pages
+      }
+    }
+    ... on Film {
+      ... on Titled {
+        title
+      }
+      ... on Titled @alias(as: "aliased") {
+        title
+      }
+    }
+    ... on Leaflet {
+      note
+    }
+  }
+}
+
+fragment TitledFragment on Titled {
+  title
+}
+
+fragment UnionFragment on TitledMedia {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    ... on Titled {
+      title
+    }
+  }
+}
+
+%extensions%
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Titled {
+  title: String!
+  pages: Int
+}
+
+type Film implements Titled {
+  title: String!
+  minutes: Int
+}
+
+type Leaflet {
+  note: String
+}
+
+union TitledMedia = Book | Film
+
+union Media = Book | Film | Leaflet
+
+extend type Query {
+  titled: TitledMedia
+  titledInterface: Titled
+  media: Media
+}
