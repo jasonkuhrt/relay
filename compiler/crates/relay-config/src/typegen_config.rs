@@ -176,6 +176,16 @@ pub struct TypegenConfig {
     #[serde(default)]
     pub no_future_proof_enums: bool,
 
+    /// This option controls whether or not the types generated for a selection on a union or
+    /// interface allow for object types that may be added to it in the future. When enabled:
+    /// - the `"%other"` branch is omitted when the selection has a branch for every current type.
+    /// - fields behind a type condition are not optional, and an aliased fragment is not nullable,
+    ///   when every current type satisfies that condition.
+    /// Enabling this means you will have to update your application whenever the GraphQL server
+    /// schema adds a new type to a union or interface to prevent it from breaking.
+    #[serde(default)]
+    pub no_future_proof_abstract_types: bool,
+
     /// This option enables opting out of emitting es modules artifacts. When
     /// set to false, Relay will emit CommonJS modules.
     #[serde(default = "get_true")]
@@ -239,6 +249,7 @@ impl Default for TypegenConfig {
             request_extensions: Default::default(),
             require_custom_scalar_types: Default::default(),
             no_future_proof_enums: Default::default(),
+            no_future_proof_abstract_types: Default::default(),
             eager_es_modules: Default::default(),
             typescript_exclude_undefined_from_nullable_union: Default::default(),
             custom_error_type: None,

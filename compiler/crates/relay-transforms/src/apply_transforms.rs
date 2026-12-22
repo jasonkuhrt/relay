@@ -756,6 +756,12 @@ fn apply_typegen_transforms(
         shadow_resolvers_transform(&program, &project_config.feature_flags)
     })?;
 
+    if project_config.typegen_config.no_future_proof_abstract_types {
+        program = log_event.time("resolve_exhaustive_type_conditions", || {
+            resolve_exhaustive_type_conditions(&program)
+        });
+    }
+
     log_event.time("flatten", || flatten(&mut program, false, false))?;
     program = log_event.time("transform_refetchable_fragment", || {
         transform_refetchable_fragment(

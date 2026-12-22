@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<902ba7d30b889ac8e52b036c2f2bef08>>
+ * @generated SignedSource<<3db6963d9fcb8e14ef27b3864f5c9c6d>>
  */
 
 mod generate_flow;
@@ -230,6 +230,13 @@ async fn fragment_spread() {
 }
 
 #[tokio::test]
+async fn future_proof_abstract_types() {
+    let input = include_str!("generate_flow/fixtures/future-proof-abstract-types.graphql");
+    let expected = include_str!("generate_flow/fixtures/future-proof-abstract-types.expected");
+    test_fixture(transform_fixture, file!(), "future-proof-abstract-types.graphql", "generate_flow/fixtures/future-proof-abstract-types.expected", input, expected).await;
+}
+
+#[tokio::test]
 async fn inline_fragment() {
     let input = include_str!("generate_flow/fixtures/inline-fragment.graphql");
     let expected = include_str!("generate_flow/fixtures/inline-fragment.expected");
@@ -311,6 +318,13 @@ async fn mutation_with_response_on_inline_fragments() {
     let input = include_str!("generate_flow/fixtures/mutation-with-response-on-inline-fragments.graphql");
     let expected = include_str!("generate_flow/fixtures/mutation-with-response-on-inline-fragments.expected");
     test_fixture(transform_fixture, file!(), "mutation-with-response-on-inline-fragments.graphql", "generate_flow/fixtures/mutation-with-response-on-inline-fragments.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn no_future_proof_abstract_types() {
+    let input = include_str!("generate_flow/fixtures/no-future-proof-abstract-types.graphql");
+    let expected = include_str!("generate_flow/fixtures/no-future-proof-abstract-types.expected");
+    test_fixture(transform_fixture, file!(), "no-future-proof-abstract-types.graphql", "generate_flow/fixtures/no-future-proof-abstract-types.expected", input, expected).await;
 }
 
 #[tokio::test]
