@@ -1,0 +1,156 @@
+# typegen_config.no_future_proof_abstract_types = true
+query PluralSpreadsQuery {
+  titledMediaList {
+    ...PluralExhaustiveFragment
+  }
+  mediaList {
+    ...PluralForOtherTypesFragment
+    ...PluralParentFragment
+    ... on Titled {
+      ...PluralWithinInterfaceFragment
+    }
+    ... on Film {
+      ...PluralWithinObjectFragment
+    }
+  }
+}
+
+fragment PluralExhaustiveFragment on TitledMedia @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralForOtherTypesFragment on Titled @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralParentFragment on Titled @relay(plural: true) {
+  ...NestedForOtherTypesFragment
+}
+
+fragment NestedForOtherTypesFragment on Titled {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralWithinInterfaceFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+fragment PluralWithinObjectFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+query NestedAliasesQuery {
+  media {
+    __typename
+    ... on Titled {
+      ... on Book @alias(as: "book") {
+        pages
+      }
+      ... on Titled @alias(as: "titled") {
+        title
+      }
+      ...BookFragment @alias(as: "bookSpread")
+    }
+    ... on Titled @alias(as: "outer") {
+      ... on Titled @alias(as: "inner") {
+        title
+      }
+    }
+  }
+  film: media {
+    ... on Titled {
+      ... on Film {
+        ... on Titled @alias(as: "titledFilm") {
+          title
+        }
+      }
+    }
+  }
+}
+
+fragment BookFragment on Book {
+  pages
+}
+
+query ClientTypesQuery {
+  localItems {
+    ... on Named {
+      name
+    }
+    ... on Named @alias(as: "serverInterface") {
+      name
+    }
+    ... on LocalTitled @alias(as: "clientInterface") {
+      title
+    }
+  }
+}
+
+%extensions%
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Titled {
+  title: String!
+  pages: Int
+}
+
+type Film implements Titled {
+  title: String!
+  minutes: Int
+}
+
+type Leaflet {
+  note: String
+}
+
+interface LocalTitled {
+  title: String!
+}
+
+type LocalBook implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+type LocalFilm implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+union TitledMedia = Book | Film
+
+union Media = Book | Film | Leaflet
+
+union LocalItem = LocalBook | LocalFilm
+
+extend type Query {
+  titledMediaList: [TitledMedia!]
+  mediaList: [Media!]
+  media: Media
+  localItems: [LocalItem!]
+}

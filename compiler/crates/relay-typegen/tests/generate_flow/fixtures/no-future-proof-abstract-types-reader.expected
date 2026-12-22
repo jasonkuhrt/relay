@@ -1,0 +1,338 @@
+==================================== INPUT ====================================
+# typegen_config.no_future_proof_abstract_types = true
+query PluralSpreadsQuery {
+  titledMediaList {
+    ...PluralExhaustiveFragment
+  }
+  mediaList {
+    ...PluralForOtherTypesFragment
+    ...PluralParentFragment
+    ... on Titled {
+      ...PluralWithinInterfaceFragment
+    }
+    ... on Film {
+      ...PluralWithinObjectFragment
+    }
+  }
+}
+
+fragment PluralExhaustiveFragment on TitledMedia @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralForOtherTypesFragment on Titled @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralParentFragment on Titled @relay(plural: true) {
+  ...NestedForOtherTypesFragment
+}
+
+fragment NestedForOtherTypesFragment on Titled {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralWithinInterfaceFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+fragment PluralWithinObjectFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+query NestedAliasesQuery {
+  media {
+    __typename
+    ... on Titled {
+      ... on Book @alias(as: "book") {
+        pages
+      }
+      ... on Titled @alias(as: "titled") {
+        title
+      }
+      ...BookFragment @alias(as: "bookSpread")
+    }
+    ... on Titled @alias(as: "outer") {
+      ... on Titled @alias(as: "inner") {
+        title
+      }
+    }
+  }
+  film: media {
+    ... on Titled {
+      ... on Film {
+        ... on Titled @alias(as: "titledFilm") {
+          title
+        }
+      }
+    }
+  }
+}
+
+fragment BookFragment on Book {
+  pages
+}
+
+query ClientTypesQuery {
+  localItems {
+    ... on Named {
+      name
+    }
+    ... on Named @alias(as: "serverInterface") {
+      name
+    }
+    ... on LocalTitled @alias(as: "clientInterface") {
+      title
+    }
+  }
+}
+
+%extensions%
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Titled {
+  title: String!
+  pages: Int
+}
+
+type Film implements Titled {
+  title: String!
+  minutes: Int
+}
+
+type Leaflet {
+  note: String
+}
+
+interface LocalTitled {
+  title: String!
+}
+
+type LocalBook implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+type LocalFilm implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+union TitledMedia = Book | Film
+
+union Media = Book | Film | Leaflet
+
+union LocalItem = LocalBook | LocalFilm
+
+extend type Query {
+  titledMediaList: [TitledMedia!]
+  mediaList: [Media!]
+  media: Media
+  localItems: [LocalItem!]
+}
+==================================== OUTPUT ===================================
+export type ClientTypesQuery$variables = {};
+export type ClientTypesQuery$data = {
+  readonly localItems: ?ReadonlyArray<{
+    readonly clientInterface: {
+      readonly title: string,
+    },
+    readonly name: ?string,
+    readonly serverInterface: ?{
+      readonly name: ?string,
+    },
+  }>,
+};
+export type ClientTypesQuery = {
+  response: ClientTypesQuery$data,
+  variables: ClientTypesQuery$variables,
+};
+-------------------------------------------------------------------------------
+import type { BookFragment$fragmentType } from "BookFragment.graphql";
+export type NestedAliasesQuery$variables = {};
+export type NestedAliasesQuery$data = {
+  readonly film: ?{
+    readonly titledFilm?: {
+      readonly title: string,
+    },
+  },
+  readonly media: ?{
+    readonly __typename: string,
+    readonly book?: ?{
+      readonly pages: ?number,
+    },
+    readonly bookSpread?: ?{
+      readonly $fragmentSpreads: BookFragment$fragmentType,
+    },
+    readonly outer: ?{
+      readonly inner: {
+        readonly title: string,
+      },
+    },
+    readonly titled?: ?{
+      readonly title: string,
+    },
+  },
+};
+export type NestedAliasesQuery = {
+  response: NestedAliasesQuery$data,
+  variables: NestedAliasesQuery$variables,
+};
+-------------------------------------------------------------------------------
+import type { PluralExhaustiveFragment$fragmentType } from "PluralExhaustiveFragment.graphql";
+import type { PluralForOtherTypesFragment$fragmentType } from "PluralForOtherTypesFragment.graphql";
+import type { PluralParentFragment$fragmentType } from "PluralParentFragment.graphql";
+import type { PluralWithinInterfaceFragment$fragmentType } from "PluralWithinInterfaceFragment.graphql";
+import type { PluralWithinObjectFragment$fragmentType } from "PluralWithinObjectFragment.graphql";
+export type PluralSpreadsQuery$variables = {};
+export type PluralSpreadsQuery$data = {
+  readonly mediaList: ?ReadonlyArray<{
+    readonly $fragmentSpreads: PluralForOtherTypesFragment$fragmentType & PluralParentFragment$fragmentType & PluralWithinInterfaceFragment$fragmentType & PluralWithinObjectFragment$fragmentType,
+  }>,
+  readonly titledMediaList: ?ReadonlyArray<{
+    readonly $fragmentSpreads: PluralExhaustiveFragment$fragmentType,
+  }>,
+};
+export type PluralSpreadsQuery = {
+  response: PluralSpreadsQuery$data,
+  variables: PluralSpreadsQuery$variables,
+};
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type BookFragment$fragmentType: FragmentType;
+export type BookFragment$data = {
+  readonly pages: ?number,
+  readonly $fragmentType: BookFragment$fragmentType,
+};
+export type BookFragment$key = {
+  readonly $data?: BookFragment$data,
+  readonly $fragmentSpreads: BookFragment$fragmentType,
+  ...
+};
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type NestedForOtherTypesFragment$fragmentType: FragmentType;
+export type NestedForOtherTypesFragment$data = {
+  readonly __typename: "Book",
+  readonly pages: ?number,
+  readonly $fragmentType: NestedForOtherTypesFragment$fragmentType,
+} | {
+  readonly __typename: "Film",
+  readonly minutes: ?number,
+  readonly $fragmentType: NestedForOtherTypesFragment$fragmentType,
+} | {
+  // This will never be '%other', but we need some
+  // value in case none of the concrete values match.
+  readonly __typename: "%other",
+  readonly $fragmentType: NestedForOtherTypesFragment$fragmentType,
+};
+export type NestedForOtherTypesFragment$key = {
+  readonly $data?: NestedForOtherTypesFragment$data,
+  readonly $fragmentSpreads: NestedForOtherTypesFragment$fragmentType,
+  ...
+};
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type PluralExhaustiveFragment$fragmentType: FragmentType;
+export type PluralExhaustiveFragment$data = ReadonlyArray<{
+  readonly __typename: "Book",
+  readonly pages: ?number,
+  readonly $fragmentType: PluralExhaustiveFragment$fragmentType,
+} | {
+  readonly __typename: "Film",
+  readonly minutes: ?number,
+  readonly $fragmentType: PluralExhaustiveFragment$fragmentType,
+}>;
+export type PluralExhaustiveFragment$key = ReadonlyArray<{
+  readonly $data?: PluralExhaustiveFragment$data,
+  readonly $fragmentSpreads: PluralExhaustiveFragment$fragmentType,
+  ...
+}>;
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type PluralForOtherTypesFragment$fragmentType: FragmentType;
+export type PluralForOtherTypesFragment$data = ReadonlyArray<{
+  readonly __typename: "Book",
+  readonly pages: ?number,
+  readonly $fragmentType: PluralForOtherTypesFragment$fragmentType,
+} | {
+  readonly __typename: "Film",
+  readonly minutes: ?number,
+  readonly $fragmentType: PluralForOtherTypesFragment$fragmentType,
+} | {
+  // This will never be '%other', but we need some
+  // value in case none of the concrete values match.
+  readonly __typename: "%other",
+  readonly $fragmentType: PluralForOtherTypesFragment$fragmentType,
+}>;
+export type PluralForOtherTypesFragment$key = ReadonlyArray<{
+  readonly $data?: PluralForOtherTypesFragment$data,
+  readonly $fragmentSpreads: PluralForOtherTypesFragment$fragmentType,
+  ...
+}>;
+-------------------------------------------------------------------------------
+import type { NestedForOtherTypesFragment$fragmentType } from "NestedForOtherTypesFragment.graphql";
+import type { FragmentType } from "relay-runtime";
+declare export opaque type PluralParentFragment$fragmentType: FragmentType;
+export type PluralParentFragment$data = ReadonlyArray<{
+  readonly $fragmentSpreads: NestedForOtherTypesFragment$fragmentType,
+  readonly $fragmentType: PluralParentFragment$fragmentType,
+}>;
+export type PluralParentFragment$key = ReadonlyArray<{
+  readonly $data?: PluralParentFragment$data,
+  readonly $fragmentSpreads: PluralParentFragment$fragmentType,
+  ...
+}>;
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type PluralWithinInterfaceFragment$fragmentType: FragmentType;
+export type PluralWithinInterfaceFragment$data = ReadonlyArray<{
+  readonly aliased: ?{
+    readonly __typename: string,
+  },
+  readonly $fragmentType: PluralWithinInterfaceFragment$fragmentType,
+}>;
+export type PluralWithinInterfaceFragment$key = ReadonlyArray<{
+  readonly $data?: PluralWithinInterfaceFragment$data,
+  readonly $fragmentSpreads: PluralWithinInterfaceFragment$fragmentType,
+  ...
+}>;
+-------------------------------------------------------------------------------
+import type { FragmentType } from "relay-runtime";
+declare export opaque type PluralWithinObjectFragment$fragmentType: FragmentType;
+export type PluralWithinObjectFragment$data = ReadonlyArray<{
+  readonly aliased: {
+    readonly __typename: string,
+  },
+  readonly $fragmentType: PluralWithinObjectFragment$fragmentType,
+}>;
+export type PluralWithinObjectFragment$key = ReadonlyArray<{
+  readonly $data?: PluralWithinObjectFragment$data,
+  readonly $fragmentSpreads: PluralWithinObjectFragment$fragmentType,
+  ...
+}>;

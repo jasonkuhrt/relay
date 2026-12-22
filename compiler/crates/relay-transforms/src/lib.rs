@@ -195,6 +195,7 @@ pub use required_directive::RequiredAction;
 pub use required_directive::RequiredMetadataDirective;
 pub use required_directive::THROW_ACTION;
 pub use required_directive::required_directive;
+pub use resolve_exhaustive_type_conditions::ReadForOtherTypesMetadata;
 pub use resolve_exhaustive_type_conditions::resolve_exhaustive_type_conditions;
 pub use root_variables::VariableMapEntry;
 pub use shadow_resolvers::shadow_resolvers_transform;

@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<300b0095811f1d129c70c3a45dbac686>>
+ * @generated SignedSource<<fd7a11f11ca20fd3b5e4591b7174db44>>
  */
 
 mod relay_compiler_integration;
@@ -290,6 +290,13 @@ async fn incremental_mutation_field_return_type_change() {
     let input = include_str!("relay_compiler_integration/fixtures/incremental_mutation_field_return_type_change.input");
     let expected = include_str!("relay_compiler_integration/fixtures/incremental_mutation_field_return_type_change.expected");
     test_fixture(transform_fixture, file!(), "incremental_mutation_field_return_type_change.input", "relay_compiler_integration/fixtures/incremental_mutation_field_return_type_change.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn incremental_no_future_proof_abstract_types_spread_elsewhere() {
+    let input = include_str!("relay_compiler_integration/fixtures/incremental_no_future_proof_abstract_types_spread_elsewhere.input");
+    let expected = include_str!("relay_compiler_integration/fixtures/incremental_no_future_proof_abstract_types_spread_elsewhere.expected");
+    test_fixture(transform_fixture, file!(), "incremental_no_future_proof_abstract_types_spread_elsewhere.input", "relay_compiler_integration/fixtures/incremental_no_future_proof_abstract_types_spread_elsewhere.expected", input, expected).await;
 }
 
 #[tokio::test]

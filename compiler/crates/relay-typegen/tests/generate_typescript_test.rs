@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f8f4be6e8e987a3162a1147ebbc3b911>>
+ * @generated SignedSource<<52916aeaaeae55af60cd42b8b6a40b8f>>
  */
 
 mod generate_typescript;
@@ -255,6 +255,13 @@ async fn no_future_proof_abstract_types() {
     let input = include_str!("generate_typescript/fixtures/no-future-proof-abstract-types.graphql");
     let expected = include_str!("generate_typescript/fixtures/no-future-proof-abstract-types.expected");
     test_fixture(transform_fixture, file!(), "no-future-proof-abstract-types.graphql", "generate_typescript/fixtures/no-future-proof-abstract-types.expected", input, expected).await;
+}
+
+#[tokio::test]
+async fn no_future_proof_abstract_types_reader() {
+    let input = include_str!("generate_typescript/fixtures/no-future-proof-abstract-types-reader.graphql");
+    let expected = include_str!("generate_typescript/fixtures/no-future-proof-abstract-types-reader.expected");
+    test_fixture(transform_fixture, file!(), "no-future-proof-abstract-types-reader.graphql", "generate_typescript/fixtures/no-future-proof-abstract-types-reader.expected", input, expected).await;
 }
 
 #[tokio::test]

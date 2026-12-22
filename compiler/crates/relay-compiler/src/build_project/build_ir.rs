@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use common::Diagnostic;
 use common::PerfLogEvent;
 use common::sync::ParallelIterator;
+use dependency_analyzer::ExecutableDefinitionNameSet;
 use dependency_analyzer::get_reachable_ir;
 use fnv::FnvHashMap;
 use graphql_ir::ExecutableDefinitionName;
@@ -71,29 +72,95 @@ pub fn build_ir(
     if project_config.resolvers_schema_module.is_some() {
         ir = annotate_resolver_root_fragments(schema, ir);
     }
-    let affected_ir: Vec<graphql_ir::ExecutableDefinition> = match build_mode {
-        BuildMode::Incremental => get_reachable_ir(
+    let schema_changes = match build_mode {
+        BuildMode::Incremental => HashSet::default(),
+        BuildMode::IncrementalWithSchemaChanges(changes) => changes,
+        BuildMode::Full => {
+            return Ok(BuildIRResult { ir, source_hashes });
+        }
+    };
+    let affected_ir = if project_config.typegen_config.no_future_proof_abstract_types {
+        let mut affected_ir = get_reachable_ir(
+            ir.clone(),
+            project_asts.base_definition_names.clone(),
+            project_asts.changed_names,
+            schema,
+            schema_changes,
+            log_event,
+        );
+        include_abstract_fragment_spreads(
+            &mut affected_ir,
+            &ir,
+            &project_asts.base_definition_names,
+            schema,
+            log_event,
+        );
+        affected_ir
+    } else {
+        get_reachable_ir(
             ir,
             project_asts.base_definition_names,
             project_asts.changed_names,
             schema,
-            HashSet::default(),
+            schema_changes,
             log_event,
-        ),
-        BuildMode::IncrementalWithSchemaChanges(changes) => get_reachable_ir(
-            ir,
-            project_asts.base_definition_names,
-            project_asts.changed_names,
-            schema,
-            changes,
-            log_event,
-        ),
-        BuildMode::Full => ir,
+        )
     };
     Ok(BuildIRResult {
         ir: affected_ir,
         source_hashes,
     })
+}
+
+/// The types generated for a fragment on a union or interface depend on every
+/// place it is spread, so an incremental build needs the definitions that lead
+/// to those spreads too.
+fn include_abstract_fragment_spreads(
+    affected_ir: &mut Vec<graphql_ir::ExecutableDefinition>,
+    ir: &[graphql_ir::ExecutableDefinition],
+    base_definition_names: &ExecutableDefinitionNameSet,
+    schema: &SDLSchema,
+    log_event: &impl PerfLogEvent,
+) {
+    let mut included_names: ExecutableDefinitionNameSet =
+        affected_ir.iter().map(definition_name).collect();
+    let mut pending_names = abstract_fragment_names(affected_ir);
+    while !pending_names.is_empty() {
+        let mut spreading_ir = get_reachable_ir(
+            ir.to_vec(),
+            base_definition_names.clone(),
+            pending_names,
+            schema,
+            HashSet::default(),
+            log_event,
+        );
+        spreading_ir.retain(|definition| included_names.insert(definition_name(definition)));
+        pending_names = abstract_fragment_names(&spreading_ir);
+        affected_ir.append(&mut spreading_ir);
+    }
+}
+
+fn definition_name(definition: &graphql_ir::ExecutableDefinition) -> ExecutableDefinitionName {
+    match definition {
+        graphql_ir::ExecutableDefinition::Operation(operation) => operation.name.item.into(),
+        graphql_ir::ExecutableDefinition::Fragment(fragment) => fragment.name.item.into(),
+    }
+}
+
+fn abstract_fragment_names(
+    definitions: &[graphql_ir::ExecutableDefinition],
+) -> ExecutableDefinitionNameSet {
+    definitions
+        .iter()
+        .filter(|definition| {
+            matches!(
+                definition,
+                graphql_ir::ExecutableDefinition::Fragment(fragment)
+                    if fragment.type_condition.is_abstract_type()
+            )
+        })
+        .map(definition_name)
+        .collect()
 }
 
 fn md5(data: &str) -> String {

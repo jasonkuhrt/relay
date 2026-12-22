@@ -71,6 +71,9 @@ With `noFutureProofAbstractTypes` on, the generated types follow the object type
 | `... on Titled { title }` where every possible type implements `Titled` | `title?: string` | `title: string` |
 | A fragment with `@alias` whose condition every possible type satisfies | Nullable | Non-null |
 | A condition some possible types fail | Optional, or nullable with `@alias` | The same |
+| An `@alias` inside an unaliased condition that some possible types fail | Nullable | The same |
+| A server interface or union with `@alias`, on a type from a client schema extension | Nullable | The same, since the reader isn't told whether the type matches |
+| A plural fragment on a union or interface, spread on a list that holds other types | A further `__typename: "%other"` branch | The same, since the reader reads the fragment for those records too |
 
 `@skip` and `@include` keep a field optional and an alias nullable. The option changes generated types alone: runtime artifacts, server documents, persistence IDs, validation and `$rawResponse` types stay the same.
 
