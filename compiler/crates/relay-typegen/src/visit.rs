@@ -1446,6 +1446,7 @@ pub(crate) fn get_data_type(
     selections: impl Iterator<Item = TypeSelection>,
     mask_status: MaskStatus,
     fragment_type_name: Option<StringKey>,
+    is_read_for_other_types: bool,
     emit_optional_type: bool,
     emit_plural_type: bool,
     encountered_enums: &mut EncounteredEnums,
@@ -1460,6 +1461,7 @@ pub(crate) fn get_data_type(
         selections,
         mask_status,
         fragment_type_name,
+        is_read_for_other_types,
         encountered_enums,
         encountered_fragments,
         custom_scalars,
@@ -1482,6 +1484,7 @@ fn selections_to_babel(
     selections: impl Iterator<Item = TypeSelection>,
     mask_status: MaskStatus,
     fragment_type_name: Option<StringKey>,
+    is_read_for_other_types: bool,
     encountered_enums: &mut EncounteredEnums,
     encountered_fragments: &mut EncounteredFragments,
     custom_scalars: &mut CustomScalarsImports,
@@ -1531,6 +1534,7 @@ fn selections_to_babel(
     ) {
         get_discriminated_union_ast(
             concrete_type,
+            is_read_for_other_types,
             by_concrete_type,
             &base_fields,
             typegen_context,
@@ -1658,6 +1662,7 @@ fn get_merged_object_with_optional_fields(
 #[allow(clippy::too_many_arguments)]
 fn get_discriminated_union_ast(
     parent_type: &Type,
+    is_read_for_other_types: bool,
     by_concrete_type: IndexMap<Type, Vec<TypeSelection>>,
     base_fields: &IndexMap<StringKey, TypeSelection>,
     typegen_context: &'_ TypegenContext<'_>,
@@ -1671,11 +1676,13 @@ fn get_discriminated_union_ast(
 ) -> AST {
     // Users can specify a config option to omit the "%other" branch where the
     // selection already has a branch for every type in the current schema. A
-    // partial selection keeps it, since it stands for the remaining types.
+    // partial selection keeps it, since it stands for the remaining types, and so
+    // does a fragment that is read for records of other types.
     let is_exhaustive = typegen_context
         .project_config
         .typegen_config
         .no_future_proof_abstract_types
+        && !is_read_for_other_types
         && typegen_context
             .schema
             .possible_objects(*parent_type)
@@ -2141,6 +2148,7 @@ fn make_prop(
                     no_fragments.into_iter(),
                     mask_status,
                     None,
+                    false,
                     encountered_enums,
                     encountered_fragments,
                     custom_scalars,
@@ -2233,6 +2241,7 @@ fn make_prop(
                     hashmap_into_values(linked_field.node_selections),
                     mask_status,
                     None,
+                    false,
                     encountered_enums,
                     encountered_fragments,
                     custom_scalars,

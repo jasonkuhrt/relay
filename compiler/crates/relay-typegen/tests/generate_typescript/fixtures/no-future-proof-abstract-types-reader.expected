@@ -1,0 +1,319 @@
+==================================== INPUT ====================================
+# typegen_config.no_future_proof_abstract_types = true
+query PluralSpreadsQuery {
+  titledMediaList {
+    ...PluralExhaustiveFragment
+  }
+  mediaList {
+    ...PluralForOtherTypesFragment
+    ...PluralParentFragment
+    ... on Titled {
+      ...PluralWithinInterfaceFragment
+    }
+    ... on Film {
+      ...PluralWithinObjectFragment
+    }
+  }
+}
+
+fragment PluralExhaustiveFragment on TitledMedia @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralForOtherTypesFragment on Titled @relay(plural: true) {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralParentFragment on Titled @relay(plural: true) {
+  ...NestedForOtherTypesFragment
+}
+
+fragment NestedForOtherTypesFragment on Titled {
+  __typename
+  ... on Book {
+    pages
+  }
+  ... on Film {
+    minutes
+  }
+}
+
+fragment PluralWithinInterfaceFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+fragment PluralWithinObjectFragment on Titled @relay(plural: true) {
+  ... on TitledMedia @alias(as: "aliased") {
+    __typename
+  }
+}
+
+query NestedAliasesQuery {
+  media {
+    __typename
+    ... on Titled {
+      ... on Book @alias(as: "book") {
+        pages
+      }
+      ... on Titled @alias(as: "titled") {
+        title
+      }
+      ...BookFragment @alias(as: "bookSpread")
+    }
+    ... on Titled @alias(as: "outer") {
+      ... on Titled @alias(as: "inner") {
+        title
+      }
+    }
+  }
+  film: media {
+    ... on Titled {
+      ... on Film {
+        ... on Titled @alias(as: "titledFilm") {
+          title
+        }
+      }
+    }
+  }
+}
+
+fragment BookFragment on Book {
+  pages
+}
+
+query ClientTypesQuery {
+  localItems {
+    ... on Named {
+      name
+    }
+    ... on Named @alias(as: "serverInterface") {
+      name
+    }
+    ... on LocalTitled @alias(as: "clientInterface") {
+      title
+    }
+  }
+}
+
+%extensions%
+
+interface Titled {
+  title: String!
+}
+
+type Book implements Titled {
+  title: String!
+  pages: Int
+}
+
+type Film implements Titled {
+  title: String!
+  minutes: Int
+}
+
+type Leaflet {
+  note: String
+}
+
+interface LocalTitled {
+  title: String!
+}
+
+type LocalBook implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+type LocalFilm implements Named & LocalTitled {
+  name: String
+  title: String!
+}
+
+union TitledMedia = Book | Film
+
+union Media = Book | Film | Leaflet
+
+union LocalItem = LocalBook | LocalFilm
+
+extend type Query {
+  titledMediaList: [TitledMedia!]
+  mediaList: [Media!]
+  media: Media
+  localItems: [LocalItem!]
+}
+==================================== OUTPUT ===================================
+export type ClientTypesQuery$variables = Record<PropertyKey, never>;
+export type ClientTypesQuery$data = {
+  readonly localItems: ReadonlyArray<{
+    readonly clientInterface: {
+      readonly title: string;
+    };
+    readonly name: string | null | undefined;
+    readonly serverInterface: {
+      readonly name: string | null | undefined;
+    } | null | undefined;
+  }> | null | undefined;
+};
+export type ClientTypesQuery = {
+  response: ClientTypesQuery$data;
+  variables: ClientTypesQuery$variables;
+};
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type NestedAliasesQuery$variables = Record<PropertyKey, never>;
+export type NestedAliasesQuery$data = {
+  readonly film: {
+    readonly titledFilm?: {
+      readonly title: string;
+    };
+  } | null | undefined;
+  readonly media: {
+    readonly __typename: string;
+    readonly book?: {
+      readonly pages: number | null | undefined;
+    } | null | undefined;
+    readonly bookSpread?: {
+      readonly " $fragmentSpreads": FragmentRefs<"BookFragment">;
+    } | null | undefined;
+    readonly outer: {
+      readonly inner: {
+        readonly title: string;
+      };
+    } | null | undefined;
+    readonly titled?: {
+      readonly title: string;
+    } | null | undefined;
+  } | null | undefined;
+};
+export type NestedAliasesQuery = {
+  response: NestedAliasesQuery$data;
+  variables: NestedAliasesQuery$variables;
+};
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralSpreadsQuery$variables = Record<PropertyKey, never>;
+export type PluralSpreadsQuery$data = {
+  readonly mediaList: ReadonlyArray<{
+    readonly " $fragmentSpreads": FragmentRefs<"PluralForOtherTypesFragment" | "PluralParentFragment" | "PluralWithinInterfaceFragment" | "PluralWithinObjectFragment">;
+  }> | null | undefined;
+  readonly titledMediaList: ReadonlyArray<{
+    readonly " $fragmentSpreads": FragmentRefs<"PluralExhaustiveFragment">;
+  }> | null | undefined;
+};
+export type PluralSpreadsQuery = {
+  response: PluralSpreadsQuery$data;
+  variables: PluralSpreadsQuery$variables;
+};
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type BookFragment$data = {
+  readonly pages: number | null | undefined;
+  readonly " $fragmentType": "BookFragment";
+};
+export type BookFragment$key = {
+  readonly " $data"?: BookFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"BookFragment">;
+};
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type NestedForOtherTypesFragment$data = {
+  readonly __typename: "Book";
+  readonly pages: number | null | undefined;
+  readonly " $fragmentType": "NestedForOtherTypesFragment";
+} | {
+  readonly __typename: "Film";
+  readonly minutes: number | null | undefined;
+  readonly " $fragmentType": "NestedForOtherTypesFragment";
+} | {
+  // This will never be '%other', but we need some
+  // value in case none of the concrete values match.
+  readonly __typename: "%other";
+  readonly " $fragmentType": "NestedForOtherTypesFragment";
+};
+export type NestedForOtherTypesFragment$key = {
+  readonly " $data"?: NestedForOtherTypesFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"NestedForOtherTypesFragment">;
+};
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralExhaustiveFragment$data = ReadonlyArray<{
+  readonly __typename: "Book";
+  readonly pages: number | null | undefined;
+  readonly " $fragmentType": "PluralExhaustiveFragment";
+} | {
+  readonly __typename: "Film";
+  readonly minutes: number | null | undefined;
+  readonly " $fragmentType": "PluralExhaustiveFragment";
+}>;
+export type PluralExhaustiveFragment$key = ReadonlyArray<{
+  readonly " $data"?: PluralExhaustiveFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"PluralExhaustiveFragment">;
+}>;
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralForOtherTypesFragment$data = ReadonlyArray<{
+  readonly __typename: "Book";
+  readonly pages: number | null | undefined;
+  readonly " $fragmentType": "PluralForOtherTypesFragment";
+} | {
+  readonly __typename: "Film";
+  readonly minutes: number | null | undefined;
+  readonly " $fragmentType": "PluralForOtherTypesFragment";
+} | {
+  // This will never be '%other', but we need some
+  // value in case none of the concrete values match.
+  readonly __typename: "%other";
+  readonly " $fragmentType": "PluralForOtherTypesFragment";
+}>;
+export type PluralForOtherTypesFragment$key = ReadonlyArray<{
+  readonly " $data"?: PluralForOtherTypesFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"PluralForOtherTypesFragment">;
+}>;
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralParentFragment$data = ReadonlyArray<{
+  readonly " $fragmentSpreads": FragmentRefs<"NestedForOtherTypesFragment">;
+  readonly " $fragmentType": "PluralParentFragment";
+}>;
+export type PluralParentFragment$key = ReadonlyArray<{
+  readonly " $data"?: PluralParentFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"PluralParentFragment">;
+}>;
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralWithinInterfaceFragment$data = ReadonlyArray<{
+  readonly aliased: {
+    readonly __typename: string;
+  } | null | undefined;
+  readonly " $fragmentType": "PluralWithinInterfaceFragment";
+}>;
+export type PluralWithinInterfaceFragment$key = ReadonlyArray<{
+  readonly " $data"?: PluralWithinInterfaceFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"PluralWithinInterfaceFragment">;
+}>;
+-------------------------------------------------------------------------------
+import { FragmentRefs } from "relay-runtime";
+export type PluralWithinObjectFragment$data = ReadonlyArray<{
+  readonly aliased: {
+    readonly __typename: string;
+  };
+  readonly " $fragmentType": "PluralWithinObjectFragment";
+}>;
+export type PluralWithinObjectFragment$key = ReadonlyArray<{
+  readonly " $data"?: PluralWithinObjectFragment$data;
+  readonly " $fragmentSpreads": FragmentRefs<"PluralWithinObjectFragment">;
+}>;

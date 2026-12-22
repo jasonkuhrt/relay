@@ -31,6 +31,7 @@ use relay_config::TypegenLanguage;
 use relay_transforms::ASSIGNABLE_DIRECTIVE;
 use relay_transforms::CATCH_DIRECTIVE_NAME;
 use relay_transforms::CHILDREN_CAN_BUBBLE_METADATA_KEY;
+use relay_transforms::ReadForOtherTypesMetadata;
 use relay_transforms::RefetchableDerivedFromMetadata;
 use relay_transforms::RefetchableMetadata;
 use relay_transforms::RelayDirective;
@@ -435,6 +436,7 @@ pub(crate) fn write_operation_type_exports_section(
         type_selections.into_iter(),
         MaskStatus::Masked, // Queries are never unmasked
         None,
+        false, // Queries are never read for records of other types
         emit_optional_type || coerce_to_nullable,
         false, // Query types can never be plural
         &mut encountered_enums,
@@ -861,6 +863,7 @@ pub(crate) fn write_fragment_type_exports_section(
         } else {
             Some(fragment_name)
         },
+        ReadForOtherTypesMetadata::find(&fragment_definition.directives).is_some(),
         required_can_bubble || coerce_to_nullable,
         is_plural_fragment,
         &mut encountered_enums,

@@ -1,0 +1,52 @@
+# A fragment's types depend on every place it is spread.
+#
+# Only the first query changes. The fragment must keep its "%other" case, since
+# the second query still spreads it on a list that holds other types.
+
+//- src/titled.js
+graphql`
+  query titledQuery {
+    titled { ...list_items }
+  }
+`;
+
+//- src/media.js
+graphql`
+  query mediaQuery {
+    media { ...list_items }
+  }
+`;
+
+//- src/list.js
+graphql`
+  fragment list_items on Titled @relay(plural: true) {
+    __typename
+    ... on Book { pages }
+  }
+`;
+
+//- relay.config.json
+{
+  "src": "./src",
+  "schema": "./schema.graphql",
+  "language": "typescript",
+  "eagerEsModules": true,
+  "noFutureProofAbstractTypes": true
+}
+
+//- schema.graphql
+type Query {
+  titled: [Titled!]
+  media: [Media!]
+}
+interface Titled { title: String! }
+type Book implements Titled { title: String!, pages: Int }
+type Leaflet { note: String }
+union Media = Book | Leaflet
+
+//-++ src/titled.js
+graphql`
+  query titledQuery {
+    titled { title ...list_items }
+  }
+`;
