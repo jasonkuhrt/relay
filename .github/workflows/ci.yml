@@ -7,6 +7,11 @@ name: CI
 
 on: [push, pull_request]
 
+env:
+  # The meta/relay commit this branch sits on. The packaged compiler takes the
+  # version npm gives that commit, so it pairs with the same runtime build.
+  RELAY_MAIN_SHA: ae84dcb427455b94126e86a4691509f5f3b01ac7
+
 jobs:
   vscode-extension-lint:
     name: VSCode Extension Lint
@@ -279,7 +284,7 @@ jobs:
           test -s artifacts/win-x64/relay.exe
           chmod +x artifacts/{linux,macos}-{arm64,x64}/relay
           yarn install --frozen-lockfile --ignore-scripts
-          yarn gulp release
+          RELEASE_COMMIT_SHA="$RELAY_MAIN_SHA" yarn gulp mainrelease
       - name: Pack and verify the exact tarball
         run: |
           cd dist/relay-compiler
