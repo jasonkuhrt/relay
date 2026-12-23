@@ -176,11 +176,16 @@ export type ClientTypesQuery = {
 import type { BookFragment$fragmentType } from "BookFragment.graphql";
 export type NestedAliasesQuery$variables = {};
 export type NestedAliasesQuery$data = {
-  readonly film: ?{
+  readonly film: ?({
+    readonly __typename: "Film",
     readonly titledFilm?: {
       readonly title: string,
     },
-  },
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
+  }),
   readonly media: ?{
     readonly __typename: string,
     readonly book?: ?{
@@ -212,7 +217,12 @@ import type { PluralWithinObjectFragment$fragmentType } from "PluralWithinObject
 export type PluralSpreadsQuery$variables = {};
 export type PluralSpreadsQuery$data = {
   readonly mediaList: ?ReadonlyArray<{
+    readonly __typename: "Film",
     readonly $fragmentSpreads: PluralForOtherTypesFragment$fragmentType & PluralParentFragment$fragmentType & PluralWithinInterfaceFragment$fragmentType & PluralWithinObjectFragment$fragmentType,
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other",
   }>,
   readonly titledMediaList: ?ReadonlyArray<{
     readonly $fragmentSpreads: PluralExhaustiveFragment$fragmentType,

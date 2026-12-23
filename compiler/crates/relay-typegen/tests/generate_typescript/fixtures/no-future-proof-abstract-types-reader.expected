@@ -177,9 +177,14 @@ import { FragmentRefs } from "relay-runtime";
 export type NestedAliasesQuery$variables = Record<PropertyKey, never>;
 export type NestedAliasesQuery$data = {
   readonly film: {
+    readonly __typename: "Film";
     readonly titledFilm?: {
       readonly title: string;
     };
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other";
   } | null | undefined;
   readonly media: {
     readonly __typename: string;
@@ -208,7 +213,12 @@ import { FragmentRefs } from "relay-runtime";
 export type PluralSpreadsQuery$variables = Record<PropertyKey, never>;
 export type PluralSpreadsQuery$data = {
   readonly mediaList: ReadonlyArray<{
+    readonly __typename: "Film";
     readonly " $fragmentSpreads": FragmentRefs<"PluralForOtherTypesFragment" | "PluralParentFragment" | "PluralWithinInterfaceFragment" | "PluralWithinObjectFragment">;
+  } | {
+    // This will never be '%other', but we need some
+    // value in case none of the concrete values match.
+    readonly __typename: "%other";
   }> | null | undefined;
   readonly titledMediaList: ReadonlyArray<{
     readonly " $fragmentSpreads": FragmentRefs<"PluralExhaustiveFragment">;

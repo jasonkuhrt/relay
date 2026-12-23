@@ -108,11 +108,7 @@ pub fn build_ir(
     };
     let affected_ir = match schema_changes {
         None => ir,
-        Some(schema_changes)
-            if project_config
-                .typegen_config
-                .no_future_proof_abstract_types =>
-        {
+        Some(schema_changes) if project_config.typegen_config.no_future_proof_abstract_types => {
             let mut affected_ir = get_reachable_ir(
                 ir.clone(),
                 project_asts.base_definition_names.clone(),
